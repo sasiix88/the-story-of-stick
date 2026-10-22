@@ -1,6 +1,6 @@
 # The Story Of Stick
 ## description
-the story of stick is a stick man turn based game created by a group of students (us) as a group project for the subject "SDOIS"
+the story of stick is a stick man turn based game created by a group of students as a group project for the subject "SDOIS"
 ### story 
 the game is about a stick man who wants to escape the 2D world and become 3D
 ## SDOIS
