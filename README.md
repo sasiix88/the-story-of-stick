@@ -24,9 +24,9 @@ Student A:
 | Task | Details |
 | --- | --- |
 | Game design document | Story, levels, win/lose conditions (stickman escapes 2D → becomes 3D) |
-| UML class diagram | Classes, inheritance, relationships (Character, Enemy, Item...) |
 | Character & world design | Stats, abilities, enemies, level layout |
 | Integration & testing | Unit-test combat logic, fix bugs, merge everyone's code |
+| Save / Load | Serialize game state to file |
 
 Student B:
 
@@ -35,7 +35,7 @@ Student B:
 | Turn system engine | Turn order, action menu, state machine (menu/fight/win/lose) |
 | Combat mechanics | Damage, HP, defense, items, special moves |
 | Character classes in C++ | Base `Character` class + inheritance (Player, Enemy, Boss) |
-| Save / Load | Serialize game state to file |
+| UML class diagram | Classes, inheritance, relationships (Character, Enemy, Item...) |
 
 Student C:
 
