@@ -1,0 +1,641 @@
+#include "game.h"
+#include <optional>
+
+#include "Data/VariantData.h"
+#include "Systems/SpawnManager.h"
+#include "Mechanics/Progression.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+
+Game::Game()
+    : window(sf::VideoMode({1280, 720}), "The Story of Stick"),
+      screen(Screen::MainMenu),
+      fontLoaded(false),
+      pet("Ember", 4, 1),
+      selectedEnemy(0),
+      highestFloor(1),
+      animationTime(0.0f) {
+
+    window.setFramerateLimit(60);
+
+    fontLoaded = font.openFromFile(
+        "C:/Windows/Fonts/arial.ttf"
+    );
+
+    message = fontLoaded
+        ? "Escape the 2D world."
+        : "Font missing: check the Windows font path.";
+}
+
+void Game::run() {
+    sf::Clock clock;
+
+    while (window.isOpen()) {
+        float deltaTime = clock.restart().asSeconds();
+
+        processEvents();
+        update(deltaTime);
+        render();
+    }
+}
+
+void Game::processEvents() {
+    while (const std::optional event = window.pollEvent()) {
+        if (event->is<sf::Event::Closed>()) {
+            window.close();
+        }
+
+        if (const auto* mouse =
+                event->getIf<sf::Event::MouseButtonPressed>()) {
+            if (mouse->button == sf::Mouse::Button::Left) {
+                handleClick({
+                    static_cast<float>(mouse->position.x),
+                    static_cast<float>(mouse->position.y)
+                });
+            }
+        }
+    }
+}
+
+void Game::update(float deltaTime) {
+    animationTime += deltaTime;
+}
+
+// -----------------------------------------------------------
+// Drawing helpers
+// -----------------------------------------------------------
+
+void Game::drawText(const std::string& value,
+                    float x, float y, unsigned int size) {
+    if (!fontLoaded) return;
+
+    sf::Text text(font, value, size);
+    text.setFillColor(sf::Color(235, 235, 245));
+    text.setPosition({x, y});
+    window.draw(text);
+}
+
+void Game::drawButton(const std::string& label,
+                      float x, float y,
+                      float width, float height) {
+    sf::RectangleShape button({width, height});
+    button.setPosition({x, y});
+    button.setFillColor(sf::Color(45, 49, 68));
+    button.setOutlineThickness(2.0f);
+    button.setOutlineColor(sf::Color(110, 125, 165));
+    window.draw(button);
+
+    drawText(label, x + 15.0f, y + 10.0f, 20);
+}
+
+void Game::drawHealthBar(float x, float y,
+                         float width, int current, int maximum) {
+    sf::RectangleShape background({width, 12.0f});
+    background.setPosition({x, y});
+    background.setFillColor(sf::Color(65, 35, 45));
+    window.draw(background);
+
+    float ratio = maximum > 0
+        ? std::clamp(static_cast<float>(current) /
+                     static_cast<float>(maximum), 0.0f, 1.0f)
+        : 0.0f;
+
+    sf::RectangleShape health({width * ratio, 12.0f});
+    health.setPosition({x, y});
+    health.setFillColor(sf::Color(80, 210, 125));
+    window.draw(health);
+}
+
+void Game::drawStickman(float x, float y,
+                        bool enemy, bool attacking) {
+    float bounce = std::sin(animationTime * 5.0f) * 3.0f;
+    float attackOffset = attacking
+        ? std::sin(animationTime * 18.0f) * 12.0f
+        : 0.0f;
+
+    x += attackOffset;
+    y += bounce;
+
+    sf::Color color = enemy
+        ? sf::Color(230, 95, 95)
+        : sf::Color(115, 190, 255);
+
+    sf::CircleShape head(19.0f);
+    head.setFillColor(color);
+    head.setPosition({x - 19.0f, y});
+    window.draw(head);
+
+    sf::RectangleShape body({8.0f, 55.0f});
+    body.setFillColor(color);
+    body.setPosition({x - 4.0f, y + 38.0f});
+    window.draw(body);
+
+    sf::Vertex arms[] = {
+        sf::Vertex{{x, y + 52.0f}, color},
+        sf::Vertex{{x - 27.0f, y + 75.0f}, color},
+        sf::Vertex{{x, y + 52.0f}, color},
+        sf::Vertex{{x + 27.0f, y + 72.0f}, color}
+    };
+    window.draw(arms, 4, sf::PrimitiveType::Lines);
+
+    sf::Vertex legs[] = {
+        sf::Vertex{{x, y + 90.0f}, color},
+        sf::Vertex{{x - 22.0f, y + 125.0f}, color},
+        sf::Vertex{{x, y + 90.0f}, color},
+        sf::Vertex{{x + 22.0f, y + 125.0f}, color}
+    };
+    window.draw(legs, 4, sf::PrimitiveType::Lines);
+}
+
+// -----------------------------------------------------------
+// Button registration
+// -----------------------------------------------------------
+
+void Game::clearButtons() {
+    activeButtons.clear();
+}
+
+void Game::addButton(const std::string& label,
+                     float x, float y,
+                     float width, float height,
+                     std::function<void()> onClick) {
+    activeButtons.push_back({
+        label,
+        sf::FloatRect({x, y}, {width, height}),
+        std::move(onClick)
+    });
+    drawButton(label, x, y, width, height);
+}
+
+// -----------------------------------------------------------
+// Input
+// -----------------------------------------------------------
+
+void Game::handleClick(sf::Vector2f position) {
+    for (const Button& b : activeButtons) {
+        if (b.bounds.contains(position)) {
+            b.onClick();
+            return;
+        }
+    }
+
+    // Enemy card selection — uses last-frame's enemy list.
+    if (screen == Screen::Battle && !enemies.empty()) {
+        if (position.x >= 620.0f && position.x <= 1240.0f &&
+            position.y >= 150.0f && position.y <= 470.0f) {
+            int index = static_cast<int>(
+                (position.y - 150.0f) / 100.0f);
+            if (index >= 0 &&
+                index < static_cast<int>(enemies.size())) {
+                selectedEnemy = index;
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------
+// Gameplay
+// -----------------------------------------------------------
+
+void Game::startNewGame(const std::string& className) {
+    Stats startingStats = VariantData::getStartingStats(className);
+
+    player = std::make_unique<Player>(
+        "Stickman", className, startingStats
+    );
+
+    player->setFloor(1);
+    highestFloor = 1;
+    selectedEnemy = 0;
+    message = "Choose your target and attack!";
+    screen = Screen::Battle;
+
+    createEnemyGroup();
+}
+
+void Game::createEnemyGroup() {
+    enemies = SpawnManager::createEnemyGroup(
+        player->getFloor(), *player
+    );
+    selectedEnemy = 0;
+}
+
+void Game::performPlayerAttack(bool useSkill) {
+    if (!player || enemies.empty()) return;
+
+    if (selectedEnemy < 0 ||
+        selectedEnemy >= static_cast<int>(enemies.size())) {
+        selectedEnemy = 0;
+    }
+
+    Enemy& target = enemies[selectedEnemy];
+
+    if (useSkill) {
+        const int SKILL_COST = 8;
+        if (!player->spendMana(SKILL_COST)) {
+            message = "Not enough mana!";
+            return;  // don't consume the turn
+        }
+        target.takeDamage(
+            player->getStats().getAttackPower() * 2
+        );
+        message = "You used a powerful skill!";
+    }
+    else {
+        player->takeTurn(target);
+        message = "You attacked " + target.getName() + "!";
+    }
+
+    removeDefeatedEnemies();
+    if (enemies.empty()) {
+        completeFloor();
+        return;
+    }
+
+    // Pet attacks the selected enemy.
+    if (selectedEnemy >= static_cast<int>(enemies.size())) {
+        selectedEnemy = 0;
+    }
+    enemies[selectedEnemy].takeDamage(
+        pet.getAttackBonus() + 4
+    );
+    message += " Ember attacked!";
+
+    removeDefeatedEnemies();
+    if (enemies.empty()) {
+        completeFloor();
+        return;
+    }
+
+    performEnemyPhase();
+}
+
+void Game::performEnemyPhase() {
+    if (!player) return;
+
+    // Fast enemies act first.
+    std::vector<Enemy*> order;
+    for (Enemy& e : enemies) {
+        if (e.isAlive()) order.push_back(&e);
+    }
+    std::sort(order.begin(), order.end(),
+        [](Enemy* a, Enemy* b) {
+            return a->getStats().getSpeed() >
+                   b->getStats().getSpeed();
+        });
+
+    for (Enemy* enemy : order) {
+        if (!player->isAlive()) break;
+        if (!enemy->isAlive()) continue;
+        enemy->takeTurn(*player);
+    }
+
+    if (!player->isAlive()) {
+        message = "You were defeated. Retry this floor?";
+        screen = Screen::GameOver;
+    }
+    else {
+        message = "Your turn!";
+    }
+}
+
+void Game::removeDefeatedEnemies() {
+    enemies.erase(
+        std::remove_if(
+            enemies.begin(), enemies.end(),
+            [](const Enemy& enemy) {
+                return !enemy.isAlive();
+            }
+        ),
+        enemies.end()
+    );
+
+    if (enemies.empty()) {
+        selectedEnemy = 0;
+    }
+    else if (selectedEnemy >= static_cast<int>(enemies.size())) {
+        selectedEnemy = static_cast<int>(enemies.size()) - 1;
+    }
+}
+
+void Game::completeFloor() {
+    int floor = player->getFloor();
+
+    message = "Floor cleared!";
+    Progression::awardExperience(*player, 100 + floor * 50);
+
+    if (floor >= 15) {
+        screen = Screen::Victory;
+        return;
+    }
+
+    player->setFloor(floor + 1);
+    highestFloor = player->getFloor();
+    player->restoreHealth();
+    player->restoreMana();
+    player->refillHealCharges();
+
+    saveGame();
+    createEnemyGroup();
+}
+
+void Game::retryFloor() {
+    if (!player) return;
+
+    player->restoreHealth();
+    player->restoreMana();
+    player->refillHealCharges();
+    createEnemyGroup();
+
+    message = "Floor restarted. Good luck!";
+    screen = Screen::Battle;
+}
+
+// -----------------------------------------------------------
+// Persistence
+// -----------------------------------------------------------
+
+bool Game::hasSaveFile() const {
+    std::ifstream in("save.txt");
+    return in.good();
+}
+
+void Game::saveGame() {
+    if (!player) return;
+
+    std::ofstream out("save.txt");
+    if (!out) return;
+
+    const Stats& s = player->getStats();
+    out << player->getName()   << "\n"
+        << player->getClassName() << "\n"
+        << player->getLevel()    << "\n"
+        << player->getFloor()    << "\n"
+        << player->getExperience() << "\n"
+        << player->getCurrentHP()  << "\n"
+        << s.getAttackPower()      << "\n"
+        << s.getMaxHP()            << "\n"
+        << s.getDefense()          << "\n"
+        << s.getSpeed()            << "\n";
+}
+
+bool Game::loadGame() {
+    std::ifstream in("save.txt");
+    if (!in) return false;
+
+    std::string name, cls;
+    int lvl = 1, flr = 1, xp = 0, hp = 0;
+    int atk = 1, mhp = 10, def = 0, spd = 1;
+
+    if (!(std::getline(in, name) &&
+          std::getline(in, cls))) {
+        return false;
+    }
+    if (!(in >> lvl >> flr >> xp >> hp
+             >> atk >> mhp >> def >> spd)) {
+        return false;
+    }
+
+    if (!VariantData::isValidClass(cls)) return false;
+
+    Stats stats(atk, mhp, def, spd);
+    player = std::make_unique<Player>(name, cls, stats);
+    player->setFloor(flr);
+    player->setExperience(xp);
+    player->setCurrentHP(hp);
+
+    // Catch up level-ups that the save forgot (paranoia).
+    while (player->getExperience() >=
+           100 * player->getLevel() * player->getLevel()) {
+        player->levelUp();
+    }
+    player->setCurrentHP(hp);   // levelUp clamps; restore saved value
+
+    selectedEnemy = 0;
+    message = "Save loaded. Fight!";
+    screen = Screen::Battle;
+    createEnemyGroup();
+    return true;
+}
+
+// -----------------------------------------------------------
+// Render
+// -----------------------------------------------------------
+
+void Game::render() {
+    sf::Color background(20, 22, 35);
+
+    if (player) {
+        if (player->getFloor() <= 5)
+            background = sf::Color(55, 29, 31);
+        else if (player->getFloor() <= 10)
+            background = sf::Color(24, 43, 62);
+        else
+            background = sf::Color(44, 35, 59);
+    }
+
+    window.clear(background);
+    clearButtons();
+
+    // ---------------- Main Menu ----------------
+    if (screen == Screen::MainMenu) {
+        drawText("THE STORY OF STICK", 350, 130, 42);
+        drawText("Escape the 2D world.", 465, 195, 23);
+
+        addButton("New Game", 480, 260, 320, 55, [this] {
+            screen = Screen::ChooseClass;
+        });
+
+        if (hasSaveFile()) {
+            addButton("Continue Game", 480, 330, 320, 55, [this] {
+                if (!loadGame()) {
+                    message = "Save file was corrupted.";
+                }
+            });
+        }
+
+        addButton("Credits", 480, 400, 320, 55, [this] {
+            screen = Screen::Credits;
+        });
+        addButton("Options", 480, 470, 320, 55, [this] {
+            screen = Screen::Options;
+        });
+        addButton("Leave", 480, 540, 320, 55, [this] {
+            window.close();
+        });
+    }
+
+    // ---------------- Choose Class ----------------
+    else if (screen == Screen::ChooseClass) {
+        drawText("CHOOSE YOUR CLASS", 405, 145, 36);
+
+        addButton("Warrior - High HP and defense",
+                  350, 260, 580, 60, [this] {
+            startNewGame("Warrior");
+        });
+        addButton("Mage - High attack",
+                  350, 340, 580, 60, [this] {
+            startNewGame("Mage");
+        });
+        addButton("Archer - High speed",
+                  350, 420, 580, 60, [this] {
+            startNewGame("Archer");
+        });
+        addButton("Back", 480, 530, 320, 55, [this] {
+            screen = Screen::MainMenu;
+        });
+    }
+
+    // ---------------- Battle ----------------
+    else if (screen == Screen::Battle && player) {
+        int floor = player->getFloor();
+
+        drawText("THE STORY OF STICK", 35, 20, 28);
+        drawText("Floor " + std::to_string(floor) + " / 15",
+                 35, 65, 21);
+
+        std::string region = floor <= 5
+            ? "Volcanic Depths"
+            : floor <= 10
+                ? "Frozen Kingdom"
+                : "Ancient Grand Hall";
+        drawText(region, 35, 95, 19);
+
+        drawText("PLAYER", 90, 170, 23);
+        drawStickman(190, 225, false, false);
+
+        drawText(player->getClassName(), 70, 380, 20);
+        drawText("Level " + std::to_string(player->getLevel()),
+                 70, 410, 18);
+
+        drawHealthBar(65, 450, 260,
+                      player->getCurrentHP(),
+                      player->getMaxHP());
+
+        drawText(
+            "HP " + std::to_string(player->getCurrentHP()) +
+            " / " + std::to_string(player->getMaxHP()),
+            65, 470, 17);
+
+        drawText(
+            "Mana " + std::to_string(player->getMana()) +
+            " / " + std::to_string(player->getMaxMana()) +
+            "    Heals " + std::to_string(player->getHealCharges()),
+            65, 492, 16);
+
+        drawText("PET: " + pet.getName(), 65, 515, 18);
+
+        sf::CircleShape petBody(15);
+        petBody.setFillColor(sf::Color(235, 170, 70));
+        petBody.setPosition({165, 540});
+        window.draw(petBody);
+
+        drawText("ENEMIES", 800, 90, 25);
+
+        for (int i = 0; i < static_cast<int>(enemies.size()); ++i) {
+            float y = 145.0f + i * 105.0f;
+            if (y > 460.0f) break;
+
+            Enemy& enemy = enemies[i];
+
+            sf::RectangleShape card({560, 90});
+            card.setPosition({640, y});
+            card.setFillColor(
+                i == selectedEnemy
+                    ? sf::Color(75, 57, 76)
+                    : sf::Color(36, 39, 55));
+            card.setOutlineThickness(2);
+            card.setOutlineColor(
+                i == selectedEnemy
+                    ? sf::Color(240, 190, 95)
+                    : sf::Color(80, 85, 110));
+            window.draw(card);
+
+            drawStickman(700, y + 5, true, false);
+
+            std::string name = enemy.getName();
+            if (enemy.isBoss()) name += " (BOSS)";
+            drawText(name, 760, y + 8, 18);
+
+            drawHealthBar(760, y + 43, 390,
+                          enemy.getCurrentHP(),
+                          enemy.getMaxHP());
+
+            drawText(
+                "HP " + std::to_string(enemy.getCurrentHP()) +
+                " / " + std::to_string(enemy.getMaxHP()),
+                760, y + 59, 15);
+        }
+
+        drawText(message, 35, 565, 18);
+
+        addButton("Attack", 40, 605, 180, 55, [this] {
+            performPlayerAttack(false);
+        });
+        addButton("Skill", 235, 605, 180, 55, [this] {
+            performPlayerAttack(true);
+        });
+        addButton("Heal", 430, 605, 180, 55, [this] {
+            if (!player || !player->spendHealCharge()) {
+                message = "No heals remaining!";
+                return;
+            }
+            player->restoreHealth();
+            message = "You restored your health!";
+            performEnemyPhase();
+        });
+
+        drawText("XP: " + std::to_string(player->getExperience()),
+                 850, 590, 18);
+    }
+
+    // ---------------- Credits ----------------
+    else if (screen == Screen::Credits) {
+        drawText("CREDITS", 510, 180, 36);
+        drawText("Created by Salama, Badee, and Muhamed.",
+                 300, 280, 23);
+        addButton("Back", 480, 580, 320, 55, [this] {
+            screen = Screen::MainMenu;
+        });
+    }
+
+    // ---------------- Options ----------------
+    else if (screen == Screen::Options) {
+        drawText("OPTIONS", 500, 180, 36);
+        drawText("Settings will be expanded later.",
+                 370, 280, 23);
+        addButton("Back", 480, 580, 320, 55, [this] {
+            screen = Screen::MainMenu;
+        });
+    }
+
+    // ---------------- Game Over ----------------
+    else if (screen == Screen::GameOver) {
+        drawText("YOU HAVE FALLEN", 420, 200, 38);
+        drawText(message, 330, 275, 21);
+
+        addButton("Retry Floor", 430, 340, 420, 65, [this] {
+            retryFloor();
+        });
+        addButton("Main Menu", 430, 430, 420, 65, [this] {
+            screen = Screen::MainMenu;
+        });
+    }
+
+    // ---------------- Victory ----------------
+    else if (screen == Screen::Victory) {
+        drawText("YOU BECAME 3D!", 400, 190, 42);
+        drawText("You escaped the 2D world.",
+                 430, 275, 24);
+        drawText("The Story of Stick - Ending",
+                 435, 330, 20);
+        addButton("Main Menu", 430, 490, 420, 65, [this] {
+            screen = Screen::MainMenu;
+        });
+    }
+
+    window.display();
+}
