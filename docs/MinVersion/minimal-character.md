@@ -1,9 +1,5 @@
 # The Story of Stick — v0.1 Design Pack
 
-*Salama's deliverables: stats/balance tables + UML class diagram. Companion to the v0.1 Feature Doc.*
-
----
-
 ## 1. Character Stats &amp; Balance
 
 ### 1.1 Stat table
@@ -17,13 +13,13 @@
 
 
 
-### 1.2 Expected outcomes (paper playthrough)
+### 1.2 Expected outcomes
 
 - **Battle 1 vs FlatGuard (HP 20, def 1):** player deals \~4–5 per hit, needs \~5 hits; FlatGuard deals \~2 per hit, \~10 total damage taken. Player wins comfortably. ✔
 - **Battle 2 vs SharpLine (HP 15, def 0):** player deals \~5–6 per hit, needs \~3 hits; SharpLine deals \~6 per hit, \~12–18 damage taken. Winnable but a real fight — a crit or two against the player makes losing possible. ✔
 - **Combined worst case:** player takes \~28 damage before healing — with full-heal between battles, losing requires bad luck in battle 2 only. Matches acceptance criterion #3.
 
-### 1.3 Constants (ready to drop into `Character.h`)
+### 1.3 Constants
 
 
 | Constant           | Value                       |
