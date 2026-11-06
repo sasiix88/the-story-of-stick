@@ -76,7 +76,6 @@ A playable, console-based, turn-based battle demo: the stickman fights through *
 
 - [ ] Write this feature doc + the v1.0 Feature Description Doc
 - [ ] Design the two enemies' stats &amp; the damage/crit/defend formulas
-- [ ] UML for v0.1 (only 4 classes: `Character`, `PlayerStick`, `FlatGuard`, `SharpLine`)
 - [ ] ASCII art: 2 stickman frames, title/win/lose screens text
 - [ ] Write `PlayerStick` class (derived from `Character`, holds Attack/Defend moves)
 
