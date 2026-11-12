@@ -21,8 +21,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(SFML)
 
 add_executable(TheStoryOfStick
-    main.cpp
-    Game.cpp
+    game/main.cpp
+    game/game.cpp
     Characters/Actor.cpp
     Characters/Player.cpp
     Characters/Enemy.cpp
