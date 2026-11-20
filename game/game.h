@@ -1,5 +1,5 @@
 #pragma once
-#include <Graphics.hpp>
+#include <SFML/Graphics.hpp>
 #include <functional>
 #include <memory>
 #include <string>
@@ -21,6 +21,12 @@ private:
         Victory
     };
 
+    enum class CombatState {
+        PlayerIdle,
+        PlayerAttacking,
+        EnemyAttacking
+    };
+
     sf::RenderWindow window;
     sf::Font font;
 
@@ -35,6 +41,13 @@ private:
     int highestFloor;
     std::string message;
     float animationTime;
+
+    // Combat Animation Tracking
+    CombatState combatState;
+    float combatTimer;
+    bool damageDealt;
+    bool isSkillAttack;
+    int currentAttackerIndex; // Tracks which enemy is attacking
 
     std::vector<Button> activeButtons;
 
@@ -68,7 +81,10 @@ private:
     // Gameplay
     void startNewGame(const std::string& className);
     void createEnemyGroup();
-    void performPlayerAttack(bool useSkill);
+    
+    // Combat Flow
+    void startAttack(bool useSkill);
+    void updateCombat(float deltaTime);
     void performEnemyPhase();
     void removeDefeatedEnemies();
     void completeFloor();
