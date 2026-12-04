@@ -16,7 +16,9 @@ enum class WeaponStyle {
     Sword,
     Staff,
     Bow,
-    Club,
+    Club,      // the Inferno King's metal club
+    IceStaff,  // the Frost Sovereign's icy staff
+    GoldSword, // the Final Guardian's golden blade
     Guard   // shield + sword
 };
 
@@ -120,6 +122,8 @@ private:
                         const sf::Color& color);
     void drawMenuBackground();
     void drawBattleBackground();
+    WeaponStyle bossWeaponFor(const Enemy& enemy) const;
+    bool bossActionIsRanged(const Enemy& enemy) const;
     void drawLimb(float x1, float y1, float x2, float y2,
                   float thickness, const sf::Color& color);
     void drawButton(const std::string& text,
