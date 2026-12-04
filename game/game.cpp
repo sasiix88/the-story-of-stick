@@ -219,7 +219,7 @@ void Game::drawStickman(float x, float y,
                         bool attacking,
                         const sf::Color& color,
                         float scale,
-                        sf::Uint8 alpha,
+                        std::uint8_t alpha,
                         WeaponStyle weapon,
                         bool bossAura) {
     float bounce = std::sin(animationTime * 5.0f) * 3.0f * scale;
@@ -234,7 +234,7 @@ void Game::drawStickman(float x, float y,
     if (bossAura) {
         float pulse = 0.5f + 0.5f * std::sin(animationTime * 3.0f);
         sf::Color aura = color;
-        aura.a = static_cast<sf::Uint8>(60 * pulse);
+        aura.a = static_cast<std::uint8_t>(60 * pulse);
         sf::CircleShape auraCircle(48.0f * scale);
         auraCircle.setFillColor(aura);
         auraCircle.setPosition({x - 48.0f * scale, y - 20.0f * scale});
@@ -312,7 +312,7 @@ void Game::drawStickman(float x, float y,
 
         float glow = 0.6f + 0.4f * std::sin(animationTime * 4.0f);
         sf::Color orbColor(170, 120, 255);
-        orbColor.a = static_cast<sf::Uint8>(alpha * glow);
+        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
         sf::CircleShape orb(7.0f * scale);
         orb.setFillColor(orbColor);
         orb.setPosition({x + 19.0f * scale, y + 24.0f * scale});
@@ -382,7 +382,7 @@ void Game::drawDamageNumbers() {
 
     for (const auto& d : damageNumbers) {
         sf::Color c = d.color;
-        c.a = static_cast<sf::Uint8>(255 * std::clamp(d.life, 0.0f, 1.0f));
+        c.a = static_cast<std::uint8_t>(255 * std::clamp(d.life, 0.0f, 1.0f));
         sf::Text text(font, d.text, d.size);
         text.setFillColor(c);
         text.setPosition(d.pos);
@@ -395,11 +395,11 @@ void Game::drawFloorBanner() {
 
     // Fade out over the last 0.5 seconds
     float fade = std::min(1.0f, floorBannerTimer / 0.5f);
-    sf::Uint8 a = static_cast<sf::Uint8>(255 * fade);
+    std::uint8_t a = static_cast<std::uint8_t>(255 * fade);
 
     sf::RectangleShape band({1280.0f, 110.0f});
     band.setPosition({0.0f, 300.0f});
-    band.setFillColor(sf::Color(0, 0, 0, static_cast<sf::Uint8>(160 * fade)));
+    band.setFillColor(sf::Color(0, 0, 0, static_cast<std::uint8_t>(160 * fade)));
     window.draw(band);
 
     sf::Color textColor(240, 190, 95);
@@ -978,7 +978,7 @@ void Game::render() {
 
         // Fading ghosts of defeated enemies
         for (const auto& g : ghosts) {
-            sf::Uint8 a = static_cast<sf::Uint8>(255 * std::clamp(g.life / 0.6f, 0.0f, 1.0f));
+            std::uint8_t a = static_cast<std::uint8_t>(255 * std::clamp(g.life / 0.6f, 0.0f, 1.0f));
             drawStickman(g.x, g.y, false, sf::Color(230, 95, 95), g.scale, a, WeaponStyle::None, false);
         }
 
