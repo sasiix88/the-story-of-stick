@@ -162,28 +162,136 @@ void Game::drawTextCentered(const std::string& value,
     window.draw(text);
 }
 
+// Text whose CENTER is at (centerX, centerY)
+void Game::drawTextMiddle(const std::string& value,
+                          float centerX, float centerY, unsigned int size,
+                          const sf::Color& color) {
+    if (!fontLoaded) return;
+
+    sf::Text text(font, value, size);
+    sf::FloatRect b = text.getLocalBounds();
+    text.setOrigin({b.position.x + b.size.x / 2.0f,
+                    b.position.y + b.size.y / 2.0f});
+    text.setPosition({centerX, centerY});
+    text.setFillColor(color);
+    window.draw(text);
+}
+
+// Shared scene behind the main menu and class selection:
+// a green field with a medieval tower on the right side.
+void Game::drawMenuBackground() {
+    // Sky and sun
+    sf::RectangleShape sky({1280.0f, 430.0f});
+    sky.setFillColor(sf::Color(140, 205, 240));
+    window.draw(sky);
+
+    sf::CircleShape sun(42.0f);
+    sun.setFillColor(sf::Color(255, 235, 165));
+    sun.setPosition({120.0f, 75.0f});
+    window.draw(sun);
+
+    // Distant hills on the horizon
+    sf::ConvexShape hill1;
+    hill1.setPointCount(3);
+    hill1.setPoint(0, {0.0f, 430.0f});
+    hill1.setPoint(1, {190.0f, 350.0f});
+    hill1.setPoint(2, {400.0f, 430.0f});
+    hill1.setFillColor(sf::Color(80, 150, 85));
+    window.draw(hill1);
+
+    sf::ConvexShape hill2;
+    hill2.setPointCount(3);
+    hill2.setPoint(0, {260.0f, 430.0f});
+    hill2.setPoint(1, {480.0f, 365.0f});
+    hill2.setPoint(2, {720.0f, 430.0f});
+    hill2.setFillColor(sf::Color(70, 140, 78));
+    window.draw(hill2);
+
+    // Green field
+    sf::RectangleShape field({1280.0f, 290.0f});
+    field.setFillColor(sf::Color(100, 180, 90));
+    field.setPosition({0.0f, 430.0f});
+    window.draw(field);
+
+    // Medieval tower on the right side
+    const float towerX = 880.0f;
+    const float towerW = 300.0f;
+
+    sf::RectangleShape tower({towerW, 540.0f});
+    tower.setFillColor(sf::Color(138, 132, 126));
+    tower.setOutlineThickness(3.0f);
+    tower.setOutlineColor(sf::Color(88, 83, 78));
+    tower.setPosition({towerX, 180.0f});
+    window.draw(tower);
+
+    // Battlements along the top
+    for (int i = 0; i < 5; ++i) {
+        sf::RectangleShape block({48.0f, 36.0f});
+        block.setFillColor(sf::Color(138, 132, 126));
+        block.setOutlineThickness(3.0f);
+        block.setOutlineColor(sf::Color(88, 83, 78));
+        block.setPosition({towerX + 6.0f + i * 58.0f, 144.0f});
+        window.draw(block);
+    }
+
+    // Flag on top of the tower
+    sf::RectangleShape pole({4.0f, 66.0f});
+    pole.setFillColor(sf::Color(90, 65, 40));
+    pole.setPosition({towerX + towerW / 2.0f - 2.0f, 78.0f});
+    window.draw(pole);
+
+    sf::ConvexShape flag;
+    flag.setPointCount(3);
+    flag.setPoint(0, {towerX + towerW / 2.0f + 2.0f, 78.0f});
+    flag.setPoint(1, {towerX + towerW / 2.0f + 62.0f, 95.0f});
+    flag.setPoint(2, {towerX + towerW / 2.0f + 2.0f, 112.0f});
+    flag.setFillColor(sf::Color(200, 60, 55));
+    window.draw(flag);
+
+    // Arrow-slit window
+    sf::RectangleShape slit({16.0f, 42.0f});
+    slit.setFillColor(sf::Color(45, 40, 45));
+    slit.setPosition({towerX + towerW / 2.0f - 8.0f, 205.0f});
+    window.draw(slit);
+
+    // Arched wooden door at the base
+    sf::CircleShape arch(46.0f);
+    arch.setFillColor(sf::Color(88, 58, 36));
+    arch.setPosition({towerX + towerW / 2.0f - 46.0f, 578.0f});
+    window.draw(arch);
+
+    sf::RectangleShape door({92.0f, 100.0f});
+    door.setFillColor(sf::Color(88, 58, 36));
+    door.setPosition({towerX + towerW / 2.0f - 46.0f, 620.0f});
+    window.draw(door);
+}
+
 void Game::drawButton(const std::string& label,
                       float x, float y,
-                      float width, float height) {
-    sf::RectangleShape button({width, height});
-    button.setPosition({x, y});
-
+                      float width, float height,
+                      bool ghost) {
     sf::Vector2f mousePos = window.mapPixelToCoords(sf::Mouse::getPosition(window));
     sf::FloatRect bounds({x, y}, {width, height});
     bool hovered = bounds.contains(mousePos);
 
-    if (hovered) {
-        button.setFillColor(sf::Color(80, 90, 130));
-        button.setOutlineColor(sf::Color(240, 190, 95));
-    } else {
-        button.setFillColor(sf::Color(45, 49, 68));
-        button.setOutlineColor(sf::Color(110, 125, 165));
+    // Ghost buttons have no background unless hovered
+    if (!ghost || hovered) {
+        sf::RectangleShape button({width, height});
+        button.setPosition({x, y});
+
+        if (hovered) {
+            button.setFillColor(sf::Color(80, 90, 130, ghost ? 140 : 255));
+            button.setOutlineColor(sf::Color(240, 190, 95));
+        } else {
+            button.setFillColor(sf::Color(45, 49, 68));
+            button.setOutlineColor(sf::Color(110, 125, 165));
+        }
+
+        button.setOutlineThickness(2.0f);
+        window.draw(button);
     }
 
-    button.setOutlineThickness(2.0f);
-    window.draw(button);
-
-    if (fontLoaded) {
+    if (fontLoaded && !(ghost && label.empty())) {
         sf::Text text(font, label, 20);
         sf::FloatRect textBounds = text.getLocalBounds();
         text.setOrigin({textBounds.position.x + textBounds.size.x / 2.0f,
@@ -426,13 +534,14 @@ void Game::clearButtons() {
 void Game::addButton(const std::string& label,
                      float x, float y,
                      float width, float height,
-                     std::function<void()> onClick) {
+                     std::function<void()> onClick,
+                     bool ghost) {
     activeButtons.push_back({
         label,
         sf::FloatRect({x, y}, {width, height}),
         std::move(onClick)
     });
-    drawButton(label, x, y, width, height);
+    drawButton(label, x, y, width, height, ghost);
 }
 
 void Game::handleClick(sf::Vector2f position) {
