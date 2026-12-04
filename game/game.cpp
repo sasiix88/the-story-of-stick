@@ -21,7 +21,6 @@ Game::Game()
       combatState(CombatState::PlayerIdle),
       combatTimer(0.0f),
       damageDealt(false),
-      isSkillAttack(false),
       currentAttackerIndex(-1),
       playerHitFlash(0.0f),
       floorBannerTimer(0.0f),
@@ -502,11 +501,77 @@ void Game::startAttack(bool useSkill) {
         return;
     }
 
+    pendingAction = useSkill ? PendingAction::BaseSkill
+                            : PendingAction::BasicAttack;
     combatState = CombatState::PlayerAttacking;
     combatTimer = 0.0f;
     damageDealt = false;
-    isSkillAttack = useSkill;
-    message = useSkill ? "Casting magic..." : "Attacking!";
+    message = useSkill ? "Unleashing " + player->getUnlockedSkills().front() + "!"
+                       : "Attacking!";
+}
+
+void Game::startSkillUse(PendingAction action) {
+    if (!player || enemies.empty() || combatState != CombatState::PlayerIdle) return;
+
+    // Arrow Rain has its own cooldown state on the player
+    if (action == PendingAction::ArrowRain) {
+        if (!player->activateArrowRain()) {
+            message = player->getMana() < 4 ? "Not enough mana!"
+                                           : "Arrow Rain is not ready yet!";
+            return;
+        }
+    } else {
+        int cost = 0;
+        if (action == PendingAction::FireArrow)       cost = 5;
+        else if (action == PendingAction::Fireball)   cost = 6;
+        else if (action == PendingAction::ShieldBash) cost = 5;
+
+        if (!player->spendMana(cost)) {
+            message = "Not enough mana!";
+            return;
+        }
+    }
+
+    pendingAction = action;
+    combatState = CombatState::PlayerAttacking;
+    combatTimer = 0.0f;
+    damageDealt = false;
+
+    if (action == PendingAction::FireArrow)            message = "Fire Arrow!";
+    else if (action == PendingAction::Fireball)       message = "Fireball!";
+    else if (action == PendingAction::ShieldBash)      message = "Shield Bash!";
+    else                                              message = "Arrow Rain!";
+}
+
+void Game::beginPlayerTurn() {
+    if (!player) return;
+
+    // Per-turn upkeep lives on the player: mana regen, healing spell,
+    // shield duration and skill cooldowns
+    player->tickPlayerTurn();
+
+    // Present healing done by the Healing Spell at the start of the turn
+    int healed = player->getLastTurnHeal();
+    if (healed > 0) {
+        spawnDamageNumber(
+            "+" + std::to_string(healed),
+            250.0f, 245.0f,
+            sf::Color(90, 230, 120),
+            22);
+        message = "Your healing spell restores " + std::to_string(healed) + " HP!";
+    }
+}
+
+std::string Game::baseSkillLabel() const {
+    if (!player) return "Skill";
+    if (player->getClassName() == "Warrior") return "Hack & Slash";
+    if (player->getClassName() == "Mage") return "Random Spell";
+    return "Knife Attack";
+}
+
+int Game::burnDamagePerTurn() const {
+    // Burn intensifies after the second boss
+    return player && player->getFloor() >= 7 ? 8 : 4;
 }
 
 void Game::updateCombat(float deltaTime) {
@@ -518,21 +583,75 @@ void Game::updateCombat(float deltaTime) {
         damageDealt = true;
 
         if (combatState == CombatState::PlayerAttacking) {
-            if (selectedEnemy < enemies.size()) {
-                int dmg = player->getStats().getAttackPower() + pet.getAttackBonus();
-                if (isSkillAttack) {
-                    player->spendMana(8);
-                    dmg *= 2;
+            int base = player->getStats().getAttackPower() + pet.getAttackBonus();
+
+            // Arrow Rain hits every enemy at once
+            if (pendingAction == PendingAction::ArrowRain) {
+                int dmg = base;
+                for (std::size_t i = 0; i < enemies.size(); ++i) {
+                    if (!enemies[i]->isAlive()) continue;
+                    enemies[i]->takeDamage(dmg);
+                    spawnDamageNumber(
+                        std::to_string(dmg),
+                        730.0f, 150.0f + i * 105.0f,
+                        sf::Color(255, 180, 90),
+                        24);
+                    if (i < enemyHitFlashes.size()) {
+                        enemyHitFlashes[i] = 0.25f;
+                    }
                 }
+                message = "ARROW RAIN! Every enemy takes " + std::to_string(dmg) + " damage!";
+            } else if (selectedEnemy < enemies.size()) {
+                int dmg = base;
+                bool appliesBurn = false;
+                bool appliesStun = false;
+                std::string lead;
+
+                switch (pendingAction) {
+                    case PendingAction::BaseSkill:
+                        player->spendMana(8);
+                        dmg *= 2;
+                        lead = "You and Ember hit for ";
+                        break;
+                    case PendingAction::FireArrow:
+                        dmg = base;
+                        appliesBurn = true;
+                        lead = "Fire Arrow hits for ";
+                        break;
+                    case PendingAction::Fireball:
+                        dmg = 12;
+                        appliesBurn = true;
+                        lead = "Fireball explodes for ";
+                        break;
+                    case PendingAction::ShieldBash:
+                        dmg = base / 2;
+                        appliesStun = true;
+                        lead = "Shield Bash hits for ";
+                        break;
+                    default:
+                        lead = "You and Ember hit for ";
+                        break;
+                }
+
                 enemies[selectedEnemy]->takeDamage(dmg);
-                message = "You and Ember hit for " + std::to_string(dmg) + " damage!";
+                message = lead + std::to_string(dmg) + " damage!";
+
+                if (appliesBurn) {
+                    enemies[selectedEnemy]->applyBurn(2, burnDamagePerTurn());
+                    message += " The enemy is burning!";
+                }
+                if (appliesStun) {
+                    enemies[selectedEnemy]->applyStun(1);
+                    message += " CONCUSSION! The enemy loses its next turn!";
+                }
 
                 // Floating damage number over the target
                 spawnDamageNumber(
                     std::to_string(dmg),
                     730.0f, 150.0f + selectedEnemy * 105.0f,
-                    isSkillAttack ? sf::Color(255, 200, 80) : sf::Color(255, 255, 255),
-                    isSkillAttack ? 28 : 24);
+                    pendingAction == PendingAction::BaseSkill ? sf::Color(255, 200, 80)
+                                                              : sf::Color(255, 255, 255),
+                    pendingAction == PendingAction::BaseSkill ? 28 : 24);
 
                 if (selectedEnemy < enemyHitFlashes.size()) {
                     enemyHitFlashes[selectedEnemy] = 0.25f;
@@ -541,8 +660,32 @@ void Game::updateCombat(float deltaTime) {
         } else if (combatState == CombatState::EnemyAttacking) {
             // The enemy decides AND acts polymorphically; the Game only presents it
             Enemy& actor = *enemies[currentAttackerIndex];
-            actor.takeTurn(*player);
-            presentEnemyAction(actor);
+
+            // Burn ticks at the start of the enemy's turn
+            if (actor.isBurning()) {
+                int burn = actor.getBurnDamage();
+                actor.tickBurn();
+                spawnDamageNumber(
+                    std::to_string(burn),
+                    730.0f, 150.0f + currentAttackerIndex * 105.0f,
+                    sf::Color(255, 150, 60),
+                    20);
+                if (currentAttackerIndex < static_cast<int>(enemyHitFlashes.size())) {
+                    enemyHitFlashes[currentAttackerIndex] = 0.25f;
+                }
+                if (!actor.isAlive()) {
+                    message = actor.getName() + " succumbs to the burn!";
+                }
+            }
+
+            // Concussion: the enemy loses its turn
+            if (actor.isAlive() && actor.isStunned()) {
+                actor.consumeStun();
+                message = actor.getName() + " has a CONCUSSION and loses its turn!";
+            } else if (actor.isAlive()) {
+                actor.takeTurn(*player);
+                presentEnemyAction(actor);
+            }
         }
     }
 
