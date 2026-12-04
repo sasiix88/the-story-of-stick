@@ -11,9 +11,17 @@ private:
     int level;
     int lastDamageTaken;
 
+    // Status effects shared by players and enemies
+    int burnTurns;
+    int burnPerTurn;
+    int stunTurns;
+
 protected:
     void increaseLevel();
     void increaseStats(int amount);
+
+    // Defense actually used when taking a hit (subclasses can buff it)
+    virtual int effectiveDefense() const;
 
 public:
     Actor(const std::string& name, const Stats& stats,
@@ -33,6 +41,15 @@ public:
     int getMaxHP() const;
     int getLevel() const;
     int getLastDamageTaken() const;
+
+    // Status effects
+    void applyBurn(int turns, int damagePerTurn);
+    void applyStun(int turns);
+    bool isBurning() const;
+    bool isStunned() const;
+    int getBurnDamage() const;
+    bool tickBurn();      // one turn of burn damage; true if it ticked
+    void consumeStun();   // skip a stunned turn
 
     // Used by save/load
     void setCurrentHP(int value);
