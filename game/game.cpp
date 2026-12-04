@@ -130,11 +130,11 @@ void Game::updateEffects(float deltaTime) {
         enemyDisplayHP.resize(enemies.size());
         enemyHitFlashes.resize(enemies.size(), 0.0f);
         for (size_t i = 0; i < enemies.size(); ++i) {
-            enemyDisplayHP[i] = static_cast<float>(enemies[i].getCurrentHP());
+            enemyDisplayHP[i] = static_cast<float>(enemies[i]->getCurrentHP());
         }
     }
     for (size_t i = 0; i < enemies.size(); ++i) {
-        float target = static_cast<float>(enemies[i].getCurrentHP());
+        float target = static_cast<float>(enemies[i]->getCurrentHP());
         enemyDisplayHP[i] += (target - enemyDisplayHP[i])
                             * std::min(1.0f, deltaTime * 6.0f);
         if (std::abs(target - enemyDisplayHP[i]) < 0.5f) {
