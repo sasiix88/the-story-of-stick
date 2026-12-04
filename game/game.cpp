@@ -480,6 +480,7 @@ void Game::startNewGame(const std::string& className) {
 }
 
 void Game::createEnemyGroup() {
+    player->resetBattleState();
     enemies = SpawnManager::createEnemyGroup(player->getFloor(), *player);
     for (auto& e : enemies) {
         e->setParty(&enemies);
@@ -748,7 +749,10 @@ void Game::updateCombat(float deltaTime) {
                         return;
                     }
 
-                    message = "Your turn!";
+                    beginPlayerTurn();
+                    if (player->getLastTurnHeal() <= 0) {
+                        message = "Your turn!";
+                    }
                     combatState = CombatState::PlayerIdle;
                     currentAttackerIndex = -1;
                 }
@@ -856,7 +860,10 @@ void Game::performEnemyPhase() {
         damageDealt = false;
         message = enemies[currentAttackerIndex]->getName() + " is attacking...";
     } else {
-        message = "Your turn!";
+        beginPlayerTurn();
+        if (player->getLastTurnHeal() <= 0) {
+            message = "Your turn!";
+        }
         combatState = CombatState::PlayerIdle;
     }
 }
