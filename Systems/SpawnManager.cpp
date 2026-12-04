@@ -42,7 +42,7 @@ std::string nameForRole(Enemy::Role role) {
 
 } // namespace
 
-Enemy SpawnManager::createEnemyForFloor(
+std::unique_ptr<Enemy> SpawnManager::createEnemyForFloor(
     int floor, const Player& player) {
 
     if (floor < 1 || floor > 9) {
@@ -50,57 +50,44 @@ Enemy SpawnManager::createEnemyForFloor(
     }
 
     if (isBossFloor(floor)) {
-        int hp = player.getMaxHP() * 2;
-
-        Stats bossStats(
-            player.getStats().getAttackPower(),
-            hp,
-            player.getStats().getDefense() + 3,
-            player.getStats().getSpeed()
-        );
-
-        std::string bossName =
-            floor == 9 ? "The Final Guardian" :
-            floor == 6 ? "Frost Sovereign" :
-                          "Inferno King";
-
-        return Enemy(bossName, bossStats,
-                     floor, floor, true);
+        if (floor == 3) {
+            return std::make_unique<InfernoKing>(
+                "Inferno King", Stats(16, 150, 2, 3), floor, floor);
+        } else if (floor == 6) {
+            return std::make_unique<FrostSovereign>(
+                "Frost Sovereign", Stats(15, 200, 4, 5), floor, floor);
+        } else {
+            return std::make_unique<FinalGuardian>(
+                "The Final Guardian", Stats(20, 260, 5, 7), floor, floor);
+        }
     }
 
     Stats stats = statsForRole(Enemy::Role::Warrior, floor);
-    return Enemy(nameForRole(Enemy::Role::Warrior),
-                 stats, floor + 1, floor, false);
+    return std::make_unique<Warrior>(
+        nameForRole(Enemy::Role::Warrior), stats, floor + 1, floor);
 }
 
-std::vector<Enemy> SpawnManager::createEnemyGroup(
+std::vector<std::unique_ptr<Enemy>> SpawnManager::createEnemyGroup(
     int floor, const Player& player) {
 
     if (floor < 1 || floor > 9) {
         throw std::out_of_range("Invalid floor");
     }
 
-    std::vector<Enemy> group;
+    std::vector<std::unique_ptr<Enemy>> group;
 
     // ---------------- Boss floors (3, 6, 9) ----------------
     if (isBossFloor(floor)) {
-        // Fixed stats per boss (see docs/FEATURES.md and the boss design doc)
-        Stats bossStats;
-        std::string bossName;
-
         if (floor == 3) {
-            bossStats = Stats(16, 150, 2, 3);   // Smash power, HP, def, speed
-            bossName  = "Inferno King";
+            group.push_back(std::make_unique<InfernoKing>(
+                "Inferno King", Stats(16, 150, 2, 3), floor, floor));
         } else if (floor == 6) {
-            bossStats = Stats(15, 200, 4, 5);   // Ice Lance power
-            bossName  = "Frost Sovereign";
+            group.push_back(std::make_unique<FrostSovereign>(
+                "Frost Sovereign", Stats(15, 200, 4, 5), floor, floor));
         } else {
-            bossStats = Stats(20, 260, 5, 7);   // Gilded Slash power
-            bossName  = "The Final Guardian";
+            group.push_back(std::make_unique<FinalGuardian>(
+                "The Final Guardian", Stats(20, 260, 5, 7), floor, floor));
         }
-
-        group.emplace_back(bossName, bossStats,
-                           floor, floor, true);
         return group;
     }
 
@@ -133,8 +120,20 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
             name += " " + std::to_string(counts[role]);
         }
 
-        group.emplace_back(name, stats,
-                           floor + 1, floor, false, role);
+        switch (role) {
+            case Enemy::Role::Healer:
+                group.push_back(std::make_unique<Healer>(
+                    name, stats, floor + 1, floor));
+                break;
+            case Enemy::Role::Archer:
+                group.push_back(std::make_unique<Archer>(
+                    name, stats, floor + 1, floor));
+                break;
+            default:
+                group.push_back(std::make_unique<Warrior>(
+                    name, stats, floor + 1, floor));
+                break;
+        }
     }
     return group;
 }
