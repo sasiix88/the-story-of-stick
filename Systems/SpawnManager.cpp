@@ -111,8 +111,8 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
         case 2: party = { Enemy::Role::Warrior, Enemy::Role::Warrior }; break; // a little harder
         case 4: party = { Enemy::Role::Warrior, Enemy::Role::Healer }; break;  // first sustain fight
         case 5: party = { Enemy::Role::Warrior,
-                          Enemy::Role::Healer,
-                          Enemy::Role::Healer }; break;                        // kill the healers first
+                          Enemy::Role::Warrior,
+                          Enemy::Role::Healer }; break;                        // kill the healer first
         case 7: party = { Enemy::Role::Warrior, Enemy::Role::Archer }; break;
         case 8: party = { Enemy::Role::Warrior,
                           Enemy::Role::Archer,
