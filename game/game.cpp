@@ -25,7 +25,9 @@ Game::Game()
       currentAttackerIndex(-1),
       playerHitFlash(0.0f),
       floorBannerTimer(0.0f),
-      playerDisplayHP(0.0f) {
+      playerDisplayHP(0.0f),
+      frozenTurns(0),
+      poisonTurns(0) {
 
     window.setFramerateLimit(60);
 
@@ -481,6 +483,8 @@ void Game::startNewGame(const std::string& className) {
 void Game::createEnemyGroup() {
     enemies = SpawnManager::createEnemyGroup(player->getFloor(), *player);
     selectedEnemy = 0;
+    frozenTurns = 0;
+    poisonTurns = 0;
     enemyHitFlashes.assign(enemies.size(), 0.0f);
     enemyDisplayHP.clear();
     ghosts.clear();
@@ -535,7 +539,9 @@ void Game::updateCombat(float deltaTime) {
             Enemy& actor = enemies[currentAttackerIndex];
             Enemy::Role role = actor.getRole();
 
-            if (role == Enemy::Role::Healer) {
+            if (actor.isBoss()) {
+                bossTurn(actor);
+            } else if (role == Enemy::Role::Healer) {
                 // Healer: heal the most wounded ally (never itself)
                 int target = -1;
                 int mostMissing = 0;
@@ -588,9 +594,8 @@ void Game::updateCombat(float deltaTime) {
                     sf::Color(90, 230, 120),
                     22);
             } else {
-                // Warrior and Boss: attack the player
+                // Warrior: attack the player
                 int dmg = actor.getStats().getAttackPower();
-                if (actor.isBoss()) dmg += 2;
                 player->takeDamage(dmg);
                 message = "You took " + std::to_string(dmg) + " damage!";
 
@@ -637,12 +642,142 @@ void Game::updateCombat(float deltaTime) {
                     damageDealt = false;
                     message = enemies[currentAttackerIndex].getName() + " is attacking...";
                 } else {
+                    // Poison ticks at the start of the player's turn (ignores defense)
+                    if (poisonTurns > 0) {
+                        poisonTurns--;
+                        player->setCurrentHP(player->getCurrentHP() - 4);
+                        spawnDamageNumber(
+                            "4",
+                            250.0f, 245.0f,
+                            sf::Color(190, 130, 240),
+                            22);
+
+                        if (!player->isAlive()) {
+                            message = "The poison finished you. Retry this floor?";
+                            screen = Screen::GameOver;
+                            combatState = CombatState::PlayerIdle;
+                            currentAttackerIndex = -1;
+                            return;
+                        }
+                    }
+
+                    // Frozen: the player loses this turn, enemies act again
+                    if (frozenTurns > 0) {
+                        frozenTurns--;
+                        message = "You are frozen! You lose your turn!";
+                        currentAttackerIndex = 0;
+                        performEnemyPhase();
+                        return;
+                    }
+
                     message = "Your turn!";
                     combatState = CombatState::PlayerIdle;
                     currentAttackerIndex = -1;
                 }
             }
         }
+    }
+}
+
+void Game::bossTurn(Enemy& boss) {
+    int floor = boss.getFloorNumber();
+    boss.bossTurns++;
+
+    // Cooldowns tick down at the start of every boss turn
+    if (boss.frostbiteCd > 0) boss.frostbiteCd--;
+    if (boss.arrowRainCd > 0) boss.arrowRainCd--;
+
+    auto hitPlayer = [&](int power, const std::string& text) {
+        player->takeDamage(power);
+        int dealt = std::max(1, power - player->getStats().getDefense());
+        message = text + " You took " + std::to_string(dealt) + " damage!";
+        spawnDamageNumber(
+            std::to_string(dealt),
+            250.0f, 245.0f,
+            sf::Color(255, 90, 90),
+            24);
+        playerHitFlash = 0.25f;
+    };
+
+    // ---------------- Boss 1: The Inferno King (floor 3) ----------------
+    // The stupid angry one: only attacks, gets worse when hurt
+    if (floor == 3) {
+        if (!boss.enraged && boss.getCurrentHP() < boss.getMaxHP() * 3 / 10) {
+            boss.enraged = true;
+            message = "The Inferno King is ENRAGED! He will only Smash now!";
+            return;
+        }
+
+        bool smash = boss.enraged || (std::rand() % 3 != 0);
+        if (smash) {
+            hitPlayer(16, "The Inferno King SMASHES you with his metal club!");
+        } else {
+            hitPlayer(11, "The Inferno King throws a burning skull at you!");
+        }
+        return;
+    }
+
+    // ---------------- Boss 2: The Frost Sovereign (floor 6) ----------------
+    // The calculating mage: Ice Lance, Frostbite (freeze), one-time self-heal
+    if (floor == 6) {
+        if (!boss.mendUsed && boss.getCurrentHP() < boss.getMaxHP() / 4) {
+            boss.mendUsed = true;
+            int heal = boss.getMaxHP() * 35 / 100;
+            int before = boss.getCurrentHP();
+            boss.setCurrentHP(before + heal);
+            int healed = boss.getCurrentHP() - before;
+
+            message = "The Frost Sovereign knits his wounds with ice! (+" + std::to_string(healed) + " HP)";
+            spawnDamageNumber(
+                "+" + std::to_string(healed),
+                730.0f, 150.0f,
+                sf::Color(90, 230, 120),
+                26);
+            return;
+        }
+
+        if (boss.frostbiteCd <= 0 && boss.bossTurns >= 2) {
+            boss.frostbiteCd = 6;
+            frozenTurns = 1;
+            message = "FROSTBITE! You are frozen and lose your next turn!";
+            spawnDamageNumber(
+                "FROZEN",
+                250.0f, 210.0f,
+                sf::Color(140, 220, 255),
+                22);
+            return;
+        }
+
+        hitPlayer(15, "The Frost Sovereign pierces you with an Ice Lance!");
+        return;
+    }
+
+    // ---------------- Boss 3: The Final Guardian (floor 9) ----------------
+    // The final exam: both previous bosses' tricks plus Arrow Rain poison
+    if (boss.arrowRainCd <= 0 && boss.bossTurns >= 3) {
+        boss.arrowRainCd = 5;
+        poisonTurns = 2;
+        hitPlayer(12, "ARROW RAIN! You are poisoned for 2 turns!");
+        return;
+    }
+
+    if (boss.frostbiteCd <= 0 && boss.bossTurns >= 2) {
+        boss.frostbiteCd = 6;
+        frozenTurns = 1;
+        message = "FROSTBITE! You are frozen and lose your next turn!";
+        spawnDamageNumber(
+            "FROZEN",
+            250.0f, 210.0f,
+            sf::Color(140, 220, 255),
+            22);
+        return;
+    }
+
+    bool slash = (std::rand() % 3 != 0);
+    if (slash) {
+        hitPlayer(20, "The Final Guardian slashes you with his greatsword!");
+    } else {
+        hitPlayer(13, "The Final Guardian throws a burning skull at you!");
     }
 }
 
@@ -950,6 +1085,13 @@ void Game::render() {
 
         drawText(cls, 70, 380, 20);
         drawText("Level " + std::to_string(player->getLevel()), 70, 410, 18);
+
+        // Status effect indicators
+        if (frozenTurns > 0) {
+            drawTextCentered("FROZEN - you lose your turn!", 70, 432, 15, sf::Color(140, 220, 255));
+        } else if (poisonTurns > 0) {
+            drawTextCentered("POISONED (" + std::to_string(poisonTurns) + " turns)", 70, 432, 15, sf::Color(190, 130, 240));
+        }
         drawHealthBar(65, 450, 260, playerDisplayHP, player->getMaxHP());
         drawText("HP " + std::to_string(player->getCurrentHP()) + " / " + std::to_string(player->getMaxHP()), 65, 470, 17);
         drawText("Mana " + std::to_string(player->getMana()) + " / " + std::to_string(player->getMaxMana()), 65, 492, 16);
@@ -1053,6 +1195,10 @@ void Game::render() {
         if (combatState == CombatState::PlayerIdle) {
             addButton("Attack", 40, 605, 180, 55, [this] { startAttack(false); });
             addButton("Skill", 235, 605, 180, 55, [this] { startAttack(true); });
+            addButton("SKIP FLOOR (TEST)", 1050, 605, 210, 55, [this] {
+                message = "Floor skipped (test).";
+                completeFloor();
+            });
             addButton("Heal", 430, 605, 180, 55, [this] {
                 if (!player->spendHealCharge()) { message = "No heals remaining!"; return; }
                 player->restoreHealth();
