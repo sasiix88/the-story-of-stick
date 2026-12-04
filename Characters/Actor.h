@@ -9,6 +9,7 @@ private:
     Stats stats;
     int currentHP;
     int level;
+    int lastDamageTaken;
 
 protected:
     void increaseLevel();
@@ -31,6 +32,7 @@ public:
     int getCurrentHP() const;
     int getMaxHP() const;
     int getLevel() const;
+    int getLastDamageTaken() const;
 
     // Used by save/load
     void setCurrentHP(int value);
