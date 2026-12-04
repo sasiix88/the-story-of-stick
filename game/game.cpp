@@ -1757,17 +1757,65 @@ void Game::render() {
             && currentAttackerIndex >= 0
             && currentAttackerIndex < static_cast<int>(enemies.size())) {
             const Enemy& atk = *enemies[currentAttackerIndex];
-            if (!atk.isBoss() && atk.getRole() != Enemy::Role::Warrior) {
+            bool ranged = atk.isBoss() ? bossActionIsRanged(atk)
+                                       : atk.getRole() != Enemy::Role::Warrior;
+            // Heals happen on the enemy side, nothing flies at the player
+            bool heals = atk.getLastKind() == Enemy::ActionKind::HealSelf
+                      || atk.getLastKind() == Enemy::ActionKind::HealAlly;
+            if (ranged && !heals) {
                 float t = std::clamp(combatTimer / 0.8f, 0.0f, 1.0f);
                 float fromY = 150.0f + currentAttackerIndex * 105.0f + 45.0f;
                 float px = 690.0f + (235.0f - 690.0f) * t;
                 float py = fromY + (280.0f - fromY) * t;
-                if (atk.getRole() == Enemy::Role::Archer) {
+
+                const std::string& aname = atk.getName();
+                bool skullThrow = atk.isBoss()
+                              && atk.getLastKind() == Enemy::ActionKind::Attack
+                              && ((aname == "Inferno King" && atk.getLastValue() == 11)
+                               || (aname == "The Final Guardian" && atk.getLastValue() == 16));
+
+                if (!atk.isBoss() && atk.getRole() == Enemy::Role::Archer) {
+                    // Enemy archer's arrow
                     drawLimb(px - 11.0f, py, px + 11.0f, py, 3.0f, sf::Color(240, 240, 240));
-                } else {
+                } else if (skullThrow) {
+                    // A burning skull arcs toward the player
+                    sf::CircleShape skull(9.0f);
+                    skull.setFillColor(sf::Color(255, 140, 50));
+                    skull.setPosition({px - 9.0f, py - 9.0f});
+                    window.draw(skull);
+                    sf::CircleShape eyeS(2.0f);
+                    eyeS.setFillColor(sf::Color(60, 20, 10));
+                    eyeS.setPosition({px - 5.0f, py - 4.0f});
+                    window.draw(eyeS);
+                    eyeS.setPosition({px + 2.0f, py - 4.0f});
+                    window.draw(eyeS);
+                    sf::RectangleShape flame({5.0f, 13.0f});
+                    flame.setFillColor(sf::Color(255, 210, 90));
+                    flame.setPosition({px - 2.0f, py - 22.0f});
+                    window.draw(flame);
+                } else if (aname == "The Final Guardian"
+                           && atk.getLastKind() == Enemy::ActionKind::PoisonAttack) {
+                    // Arrow Rain: a volley of arrows
+                    drawLimb(px - 11.0f, py, px + 11.0f, py, 3.0f, sf::Color(240, 240, 240));
+                    drawLimb(px - 18.0f, py + 14.0f, px + 4.0f, py + 14.0f, 3.0f, sf::Color(240, 240, 240));
+                    drawLimb(px - 4.0f, py - 14.0f, px + 18.0f, py - 14.0f, 3.0f, sf::Color(240, 240, 240));
+                } else if (atk.getLastKind() == Enemy::ActionKind::Freeze) {
+                    // Frostbite shard
+                    sf::CircleShape shard(8.0f);
+                    shard.setFillColor(sf::Color(140, 220, 255));
+                    shard.setPosition({px - 8.0f, py - 8.0f});
+                    window.draw(shard);
+                } else if (!atk.isBoss()) {
+                    // Enemy healer's weak attack orb
                     sf::CircleShape orb(7.0f);
                     orb.setFillColor(sf::Color(140, 235, 160));
                     orb.setPosition({px - 7.0f, py - 7.0f});
+                    window.draw(orb);
+                } else {
+                    // Frost Sovereign: Ice Lance orb
+                    sf::CircleShape orb(8.0f);
+                    orb.setFillColor(sf::Color(160, 225, 255));
+                    orb.setPosition({px - 8.0f, py - 8.0f});
                     window.draw(orb);
                 }
             }
