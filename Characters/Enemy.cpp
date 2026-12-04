@@ -197,15 +197,15 @@ void FrostSovereign::takeTurn(Actor& target) {
     // Frostbite: freeze the player, once every 6 turns
     if (frostbiteCd <= 0 && turnsTaken >= 2) {
         frostbiteCd = 6;
-        target.takeDamage(15);
-        setLast(ActionKind::Freeze, 15, -1,
+        target.takeDamage(18);
+        setLast(ActionKind::Freeze, 18, -1,
                 "FROSTBITE! You are frozen and lose your next turn!");
         return;
     }
 
-    setLast(ActionKind::Attack, 15, -1,
+    setLast(ActionKind::Attack, 18, -1,
             "The Frost Sovereign pierces you with an Ice Lance!");
-    target.takeDamage(15);
+    target.takeDamage(18);
 }
 
 // ---- Final Guardian (floor 9): the final exam ----
@@ -222,8 +222,8 @@ void FinalGuardian::takeTurn(Actor& target) {
     // Arrow Rain: damage + 2 turns of poison, every 5 turns
     if (arrowRainCd <= 0 && turnsTaken >= 3) {
         arrowRainCd = 5;
-        target.takeDamage(12);
-        setLast(ActionKind::PoisonAttack, 12, -1,
+        target.takeDamage(15);
+        setLast(ActionKind::PoisonAttack, 15, -1,
                 "ARROW RAIN! You are poisoned for 2 turns!");
         return;
     }
@@ -231,19 +231,19 @@ void FinalGuardian::takeTurn(Actor& target) {
     // Frostbite: freeze the player, once every 6 turns
     if (frostbiteCd <= 0 && turnsTaken >= 2) {
         frostbiteCd = 6;
-        target.takeDamage(15);
-        setLast(ActionKind::Freeze, 15, -1,
+        target.takeDamage(18);
+        setLast(ActionKind::Freeze, 18, -1,
                 "FROSTBITE! You are frozen and lose your next turn!");
         return;
     }
 
     if (std::rand() % 3 != 0) {
-        setLast(ActionKind::Attack, 20, -1,
+        setLast(ActionKind::Attack, 24, -1,
                 "The Final Guardian slashes you with his greatsword!");
-        target.takeDamage(20);
+        target.takeDamage(24);
     } else {
-        setLast(ActionKind::Attack, 13, -1,
+        setLast(ActionKind::Attack, 16, -1,
                 "The Final Guardian throws a burning skull at you!");
-        target.takeDamage(13);
+        target.takeDamage(16);
     }
 }
