@@ -1159,6 +1159,10 @@ void Game::render() {
             drawTextCentered("FROZEN - you lose your turn!", 70, 432, 15, sf::Color(140, 220, 255));
         } else if (poisonTurns > 0) {
             drawTextCentered("POISONED (" + std::to_string(poisonTurns) + " turns)", 70, 432, 15, sf::Color(190, 130, 240));
+        } else if (player->getShieldTurns() > 0) {
+            drawTextCentered("SHIELD (+" + std::to_string(player->getShieldDefense()) + " def, "
+                             + std::to_string(player->getShieldTurns()) + " turns)",
+                             70, 432, 14, sf::Color(160, 200, 255));
         }
         drawHealthBar(65, 450, 260, playerDisplayHP, player->getMaxHP());
         drawText("HP " + std::to_string(player->getCurrentHP()) + " / " + std::to_string(player->getMaxHP()), 65, 470, 17);
@@ -1250,6 +1254,12 @@ void Game::render() {
                                                           : static_cast<float>(enemy.getCurrentHP());
             drawHealthBar(760, y + 43, 390, displayHP, enemy.getMaxHP());
             drawText("HP " + std::to_string(enemy.getCurrentHP()) + " / " + std::to_string(enemy.getMaxHP()), 760, y + 59, 15);
+
+            if (enemy.isBurning()) {
+                drawTextCentered("BURNING", 1110, y + 40, 13, sf::Color(255, 150, 60));
+            } else if (enemy.isStunned()) {
+                drawTextCentered("CONCUSSED", 1110, y + 40, 13, sf::Color(240, 220, 120));
+            }
         }
 
         // Fading ghosts of defeated enemies
@@ -1261,19 +1271,68 @@ void Game::render() {
         drawText(message, 35, 565, 18);
 
         if (combatState == CombatState::PlayerIdle) {
-            addButton("Attack", 40, 605, 180, 55, [this] { startAttack(false); });
-            addButton("Skill", 235, 605, 180, 55, [this] { startAttack(true); });
+            addButton("Attack", 40, 605, 150, 55, [this] { startAttack(false); });
+            addButton(baseSkillLabel(), 200, 605, 165, 55, [this] { startAttack(true); });
+
+            // Skill unlocked after the first boss (floor 4+)
+            if (floor >= 4) {
+                if (cls == "Warrior") {
+                    addButton("Shield", 375, 605, 165, 55, [this] {
+                        if (!player->activateShield()) {
+                            message = player->getMana() < 4 ? "Not enough mana!"
+                                                            : "Shield is not ready yet!";
+                            return;
+                        }
+                        message = "You raise your shield! (+" +
+                                  std::to_string(player->getShieldDefense()) +
+                                  " defense for 2 turns)";
+                        performEnemyPhase();
+                    });
+                } else if (cls == "Mage") {
+                    addButton("Fireball", 375, 605, 165, 55,
+                              [this] { startSkillUse(PendingAction::Fireball); });
+                } else {
+                    addButton("Fire Arrow", 375, 605, 165, 55,
+                              [this] { startSkillUse(PendingAction::FireArrow); });
+                }
+            }
+
+            // Skill unlocked after the second boss (floor 7+)
+            if (floor >= 7) {
+                if (cls == "Warrior") {
+                    addButton("Shield Bash", 550, 605, 165, 55,
+                              [this] { startSkillUse(PendingAction::ShieldBash); });
+                } else if (cls == "Mage") {
+                    addButton("Heal Spell", 550, 605, 165, 55, [this] {
+                        if (!player->activateHealSpell()) {
+                            message = player->getMana() < 3 ? "Not enough mana!"
+                                                            : "The healing spell is still recovering!";
+                            return;
+                        }
+                        message = "Healing spell active: 25% HP per turn for 2 turns.";
+                        performEnemyPhase();
+                    });
+                } else {
+                    addButton("Arrow Rain", 550, 605, 165, 55,
+                              [this] { startSkillUse(PendingAction::ArrowRain); });
+                }
+            }
+
+            addButton("Heal (" + std::to_string(player->getHealCharges()) + ")",
+                      725, 605, 150, 55, [this] {
+                if (!player->spendHealCharge()) { message = "No heals remaining!"; return; }
+                int before = player->getCurrentHP();
+                player->drinkPotion();
+                int healed = player->getCurrentHP() - before;
+                message = "You recovered " + std::to_string(healed) + " HP!";
+                spawnDamageNumber("+" + std::to_string(healed),
+                                  190.0f, 200.0f, sf::Color(90, 230, 120), 24);
+                performEnemyPhase();
+            });
+
             addButton("SKIP FLOOR (TEST)", 1050, 605, 210, 55, [this] {
                 message = "Floor skipped (test).";
                 completeFloor();
-            });
-            addButton("Heal", 430, 605, 180, 55, [this] {
-                if (!player->spendHealCharge()) { message = "No heals remaining!"; return; }
-                player->restoreHealth();
-                message = "You restored your health!";
-                spawnDamageNumber("+" + std::to_string(player->getMaxHP()),
-                                  190.0f, 200.0f, sf::Color(90, 230, 120), 24);
-                performEnemyPhase();
             });
         }
 
