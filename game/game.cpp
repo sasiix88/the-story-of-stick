@@ -1473,11 +1473,17 @@ void Game::render() {
         float playerY = 225.0f;
         bool playerIsAttacking = false;
 
+        // Melee attacks lunge at the target; ranged ones shoot/cast from afar
+        bool playerMelee = playerWeapon == WeaponStyle::Sword
+                        || (playerWeapon == WeaponStyle::Bow
+                            && pendingAction == PendingAction::BaseSkill);
         if (combatState == CombatState::PlayerAttacking) {
             playerIsAttacking = true;
-            float progress = combatTimer / 0.8f;
-            float lunge = std::sin(progress * 3.14159f) * 250.0f;
-            playerX += lunge;
+            if (playerMelee) {
+                float progress = combatTimer / 0.8f;
+                float lunge = std::sin(progress * 3.14159f) * 250.0f;
+                playerX += lunge;
+            }
         }
         drawStickman(playerX, playerY, playerIsAttacking,
                      playerColor, 1.0f, 255, playerWeapon, false);
@@ -1601,9 +1607,12 @@ void Game::render() {
 
             if (combatState == CombatState::EnemyAttacking && i == currentAttackerIndex) {
                 enemyIsAttacking = true;
-                float progress = combatTimer / 0.8f;
-                float lunge = std::sin(progress * 3.14159f) * -250.0f;
-                enemyX += lunge;
+                // Melee enemies lunge; archers and healers act from afar
+                if (isBoss || role == Enemy::Role::Warrior) {
+                    float progress = combatTimer / 0.8f;
+                    float lunge = std::sin(progress * 3.14159f) * -250.0f;
+                    enemyX += lunge;
+                }
             }
             drawStickman(enemyX, enemyY, enemyIsAttacking,
                          enemyColor, enemyScale, 255, enemyWeapon, isBoss);
@@ -1612,16 +1621,68 @@ void Game::render() {
             if (isBoss) name += " (BOSS)";
             drawText(name, 760, y + 8, 18);
 
+            // Small HP bar floating above the enemy's head
             float displayHP = i < enemyDisplayHP.size() ? enemyDisplayHP[i]
                                                           : static_cast<float>(enemy.getCurrentHP());
-            drawHealthBar(760, y + 43, 390, displayHP, enemy.getMaxHP());
-            drawText("HP " + std::to_string(enemy.getCurrentHP()) + " / " + std::to_string(enemy.getMaxHP()), 760, y + 59, 15);
+            drawHealthBar(enemyX - 30.0f, y - 12.0f, 60.0f, displayHP, enemy.getMaxHP());
 
             if (enemy.isBurning()) {
                 drawTextCentered("BURNING", 1110, y + 40, 13, sf::Color(255, 150, 60));
             } else if (enemy.isStunned()) {
                 drawTextCentered("CONCUSSED", 1110, y + 40, 13, sf::Color(240, 220, 120));
             }
+        }
+
+        // Projectiles for ranged attacks in flight
+        if (combatState == CombatState::PlayerAttacking && !playerMelee
+            && selectedEnemy < enemies.size()) {
+            float t = std::clamp(combatTimer / 0.8f, 0.0f, 1.0f);
+            float toY = 150.0f + selectedEnemy * 105.0f + 45.0f;
+            float px = 235.0f + (690.0f - 235.0f) * t;
+            float py = 280.0f + (toY - 280.0f) * t;
+            if (playerWeapon == WeaponStyle::Bow) {
+                drawLimb(px - 11.0f, py, px + 11.0f, py, 3.0f, sf::Color(240, 240, 240));
+            } else {
+                sf::CircleShape orb(7.0f);
+                orb.setFillColor(sf::Color(190, 140, 255));
+                orb.setPosition({px - 7.0f, py - 7.0f});
+                window.draw(orb);
+            }
+        }
+        if (combatState == CombatState::EnemyAttacking
+            && currentAttackerIndex >= 0
+            && currentAttackerIndex < static_cast<int>(enemies.size())) {
+            const Enemy& atk = *enemies[currentAttackerIndex];
+            if (!atk.isBoss() && atk.getRole() != Enemy::Role::Warrior) {
+                float t = std::clamp(combatTimer / 0.8f, 0.0f, 1.0f);
+                float fromY = 150.0f + currentAttackerIndex * 105.0f + 45.0f;
+                float px = 690.0f + (235.0f - 690.0f) * t;
+                float py = fromY + (280.0f - fromY) * t;
+                if (atk.getRole() == Enemy::Role::Archer) {
+                    drawLimb(px - 11.0f, py, px + 11.0f, py, 3.0f, sf::Color(240, 240, 240));
+                } else {
+                    sf::CircleShape orb(7.0f);
+                    orb.setFillColor(sf::Color(140, 235, 160));
+                    orb.setPosition({px - 7.0f, py - 7.0f});
+                    window.draw(orb);
+                }
+            }
+        }
+
+        // Details of the highlighted enemy, under the enemy cards
+        if (!enemies.empty() && selectedEnemy >= 0
+            && selectedEnemy < static_cast<int>(enemies.size())) {
+            const Enemy& sel = *enemies[selectedEnemy];
+            std::string selName = sel.getName();
+            if (sel.isBoss()) selName += " (BOSS)";
+            drawText(selName, 700, 475, 20);
+
+            float selHP = selectedEnemy < static_cast<int>(enemyDisplayHP.size())
+                        ? enemyDisplayHP[selectedEnemy]
+                        : static_cast<float>(sel.getCurrentHP());
+            drawHealthBar(700, 505, 390, selHP, sel.getMaxHP());
+            drawText(std::to_string(sel.getCurrentHP()) + " / "
+                     + std::to_string(sel.getMaxHP()), 700, 521, 16);
         }
 
         // Fading ghosts of defeated enemies
