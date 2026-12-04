@@ -84,19 +84,20 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
 
     // ---------------- Boss floors (3, 6, 9) ----------------
     if (isBossFloor(floor)) {
-        int hp = player.getMaxHP() * 2;
+        // Fixed stats per boss (see docs/FEATURES.md and the boss design doc)
+        Stats bossStats;
+        std::string bossName;
 
-        Stats bossStats(
-            player.getStats().getAttackPower(),
-            hp,
-            player.getStats().getDefense() + 3,
-            player.getStats().getSpeed()
-        );
-
-        std::string bossName =
-            floor == 9 ? "The Final Guardian" :
-            floor == 6 ? "Frost Sovereign" :
-                          "Inferno King";
+        if (floor == 3) {
+            bossStats = Stats(16, 150, 2, 3);   // Smash power, HP, def, speed
+            bossName  = "Inferno King";
+        } else if (floor == 6) {
+            bossStats = Stats(15, 200, 4, 5);   // Ice Lance power
+            bossName  = "Frost Sovereign";
+        } else {
+            bossStats = Stats(20, 260, 5, 7);   // Gilded Slash power
+            bossName  = "The Final Guardian";
+        }
 
         group.emplace_back(bossName, bossStats,
                            floor, floor, true);
