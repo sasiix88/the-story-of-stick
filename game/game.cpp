@@ -550,7 +550,7 @@ void Game::updateCombat(float deltaTime) {
                 }
 
                 if (target >= 0) {
-                    int heal = 10 + player->getFloor() * 2;
+                    int heal = 8 + player->getFloor() * 2;
                     int before = enemies[target].getCurrentHP();
                     enemies[target].setCurrentHP(before + heal);
                     int healed = enemies[target].getCurrentHP() - before;
