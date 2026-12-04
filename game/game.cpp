@@ -675,13 +675,20 @@ void Game::presentEnemyAction(Enemy& actor) {
         }
 
         case Enemy::ActionKind::Freeze: {
+            int dealt = player->getLastDamageTaken();
             frozenTurns = 1;
-            message = actor.getLastText();
+            message = actor.getLastText() + " You took " + std::to_string(dealt) + " damage!";
+            spawnDamageNumber(
+                std::to_string(dealt),
+                250.0f, 245.0f,
+                sf::Color(255, 90, 90),
+                24);
             spawnDamageNumber(
                 "FROZEN",
                 250.0f, 210.0f,
                 sf::Color(140, 220, 255),
                 22);
+            playerHitFlash = 0.25f;
             break;
         }
 
