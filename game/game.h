@@ -82,6 +82,8 @@ private:
     float floorBannerTimer;
     std::string floorBannerText;
     float playerDisplayHP;                       // smoothed HP bar value
+    int frozenTurns;                            // player status: frozen turns remaining
+    int poisonTurns;                            // player status: poison turns remaining
     std::vector<float> enemyHitFlashes;          // parallel to enemies
     std::vector<float> enemyDisplayHP;           // parallel to enemies
     std::vector<DamageNumber> damageNumbers;
@@ -141,6 +143,7 @@ private:
     void startAttack(bool useSkill);
     void updateCombat(float deltaTime);
     void performEnemyPhase();
+    void bossTurn(Enemy& boss);
     void removeDefeatedEnemies();
     void completeFloor();
     void retryFloor();
