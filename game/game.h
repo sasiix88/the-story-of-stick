@@ -9,6 +9,33 @@
 #include "Characters/Pets.h"
 #include "Button.h"
 
+// Visual style of the weapon a stickman is holding
+enum class WeaponStyle {
+    None,
+    Sword,
+    Staff,
+    Bow,
+    Club,
+    Guard   // shield + sword
+};
+
+// Floating combat text (damage numbers, heals)
+struct DamageNumber {
+    std::string text;
+    sf::Vector2f pos;
+    float life;          // 1.0 -> 0.0
+    sf::Color color;
+    unsigned int size;
+};
+
+// Fading corpse of a defeated enemy
+struct DefeatedGhost {
+    float x;
+    float y;
+    float life;
+    float scale;
+};
+
 class Game {
 private:
     enum class Screen {
@@ -49,6 +76,16 @@ private:
     bool isSkillAttack;
     int currentAttackerIndex; // Tracks which enemy is attacking
 
+    // Visual effects
+    float playerHitFlash;
+    float floorBannerTimer;
+    std::string floorBannerText;
+    float playerDisplayHP;                       // smoothed HP bar value
+    std::vector<float> enemyHitFlashes;          // parallel to enemies
+    std::vector<float> enemyDisplayHP;           // parallel to enemies
+    std::vector<DamageNumber> damageNumbers;
+    std::vector<DefeatedGhost> ghosts;
+
     std::vector<Button> activeButtons;
 
     // Loop
@@ -62,14 +99,31 @@ private:
     // Drawing helpers
     void drawText(const std::string& text,
                   float x, float y, unsigned int size);
+    void drawTextCentered(const std::string& text,
+                          float x, float y, unsigned int size,
+                          const sf::Color& color);
     void drawButton(const std::string& text,
                     float x, float y,
                     float width, float height);
     void drawStickman(float x, float y,
-                      bool enemy, bool attacking);
+                      bool attacking,
+                      const sf::Color& color,
+                      float scale = 1.0f,
+                      sf::Uint8 alpha = 255,
+                      WeaponStyle weapon = WeaponStyle::None,
+                      bool bossAura = false);
     void drawHealthBar(float x, float y,
                        float width,
-                       int current, int maximum);
+                       float current, int maximum);
+    void drawDamageNumbers();
+    void drawFloorBanner();
+
+    // Effects
+    void spawnDamageNumber(const std::string& text,
+                           float x, float y,
+                           const sf::Color& color,
+                           unsigned int size = 24);
+    void updateEffects(float deltaTime);
 
     // Button registration
     void clearButtons();
@@ -81,7 +135,7 @@ private:
     // Gameplay
     void startNewGame(const std::string& className);
     void createEnemyGroup();
-    
+
     // Combat Flow
     void startAttack(bool useSkill);
     void updateCombat(float deltaTime);
