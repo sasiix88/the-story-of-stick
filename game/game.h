@@ -119,6 +119,9 @@ private:
                         float centerX, float centerY, unsigned int size,
                         const sf::Color& color);
     void drawMenuBackground();
+    void drawBattleBackground();
+    void drawLimb(float x1, float y1, float x2, float y2,
+                  float thickness, const sf::Color& color);
     void drawButton(const std::string& text,
                     float x, float y,
                     float width, float height,
