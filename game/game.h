@@ -63,7 +63,7 @@ private:
 
     std::unique_ptr<Player> player;
     Pets pet;
-    std::vector<Enemy> enemies;
+    std::vector<std::unique_ptr<Enemy>> enemies;
 
     int selectedEnemy;
     int highestFloor;
@@ -143,7 +143,7 @@ private:
     void startAttack(bool useSkill);
     void updateCombat(float deltaTime);
     void performEnemyPhase();
-    void bossTurn(Enemy& boss);
+    void presentEnemyAction(Enemy& actor);
     void removeDefeatedEnemies();
     void completeFloor();
     void retryFloor();
