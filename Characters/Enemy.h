@@ -76,6 +76,11 @@ public:
     Healer(const std::string& name, const Stats& stats,
            int level, int floorNumber);
     void takeTurn(Actor& target) override;
+
+private:
+    // Limited support: 3 heals, then 2 turns to regenerate all 3
+    int healCharges = 3;
+    int regenTurns = 0;
 };
 
 class Archer : public Enemy {
@@ -83,6 +88,10 @@ public:
     Archer(const std::string& name, const Stats& stats,
            int level, int floorNumber);
     void takeTurn(Actor& target) override;
+
+private:
+    // Limited self-bandage: once every 5 turns
+    int healCooldown = 0;
 };
 
 // ---------------- Bosses ----------------
