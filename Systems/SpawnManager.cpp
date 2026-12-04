@@ -22,7 +22,7 @@ Stats statsForRole(Enemy::Role role, int floor) {
     switch (role) {
         case Enemy::Role::Healer:
             // Fragile, weak punch, but keeps its party alive
-            return Stats(2 + floor, 18 + floor * 6, floor / 3, 3 + floor / 2);
+            return Stats(3 + floor, 18 + floor * 6, floor / 3, 3 + floor / 2);
         case Enemy::Role::Archer:
             // Glass cannon: hits harder, less defense
             return Stats(5 + floor * 2, 20 + floor * 7, floor / 4, 4 + floor / 2);
