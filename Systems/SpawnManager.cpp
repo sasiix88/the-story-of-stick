@@ -1,5 +1,6 @@
 #include "SpawnManager.h"
 #include <stdexcept>
+#include <map>
 
 bool SpawnManager::isBossFloor(int floor) {
     return floor == 3 || floor == 6 || floor == 9;
@@ -14,6 +15,33 @@ std::string SpawnManager::getRegionForFloor(int floor) {
     return "Ancient Grand Hall";
 }
 
+namespace {
+
+// Role-based stats, scaled by floor
+Stats statsForRole(Enemy::Role role, int floor) {
+    switch (role) {
+        case Enemy::Role::Healer:
+            // Fragile, weak punch, but keeps its party alive
+            return Stats(2 + floor, 18 + floor * 6, floor / 3, 3 + floor / 2);
+        case Enemy::Role::Archer:
+            // Glass cannon: hits harder, less defense
+            return Stats(5 + floor * 2, 20 + floor * 7, floor / 4, 4 + floor / 2);
+        case Enemy::Role::Warrior:
+        default:
+            return Stats(4 + floor * 2, 25 + floor * 8, floor / 3, 3 + floor / 2);
+    }
+}
+
+std::string nameForRole(Enemy::Role role) {
+    switch (role) {
+        case Enemy::Role::Healer: return "Healer";
+        case Enemy::Role::Archer: return "Archer";
+        default:                  return "Warrior";
+    }
+}
+
+} // namespace
+
 Enemy SpawnManager::createEnemyForFloor(
     int floor, const Player& player) {
 
@@ -21,28 +49,28 @@ Enemy SpawnManager::createEnemyForFloor(
         throw std::out_of_range("Invalid floor");
     }
 
-    bool boss = isBossFloor(floor);
+    if (isBossFloor(floor)) {
+        int hp = player.getMaxHP() * 2;
 
-    int enemyLevel = floor + 1;
-    int hp         = 20 + floor * 8;
-    int attack     = 3 + floor * 2;
-    int defense    = floor / 3;
-    int speed      = 3 + floor / 2;
+        Stats bossStats(
+            player.getStats().getAttackPower(),
+            hp,
+            player.getStats().getDefense() + 3,
+            player.getStats().getSpeed()
+        );
 
-    if (boss) {
-        hp      = player.getMaxHP() * 2;
-        attack  = player.getStats().getAttackPower();
-        defense = player.getStats().getDefense() + 3;
-        speed   = player.getStats().getSpeed();
+        std::string bossName =
+            floor == 9 ? "The Final Guardian" :
+            floor == 6 ? "Frost Sovereign" :
+                          "Inferno King";
+
+        return Enemy(bossName, bossStats,
+                     floor, floor, true);
     }
 
-    Stats stats(attack, hp, defense, speed);
-
-    std::string name = boss
-        ? "Floor Boss"
-        : "Floor " + std::to_string(floor) + " Enemy";
-
-    return Enemy(name, stats, enemyLevel, floor, boss);
+    Stats stats = statsForRole(Enemy::Role::Warrior, floor);
+    return Enemy(nameForRole(Enemy::Role::Warrior),
+                 stats, floor + 1, floor, false);
 }
 
 std::vector<Enemy> SpawnManager::createEnemyGroup(
@@ -54,6 +82,7 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
 
     std::vector<Enemy> group;
 
+    // ---------------- Boss floors (3, 6, 9) ----------------
     if (isBossFloor(floor)) {
         int hp = player.getMaxHP() * 2;
 
@@ -74,23 +103,37 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
         return group;
     }
 
-    int count = 2 + floor % 3;
+    // ---------------- Regular floors: fixed party composition ----------------
+    std::vector<Enemy::Role> party;
 
-    for (int i = 0; i < count; ++i) {
-        int hp      = 20 + floor * 8;
-        int attack  = 3 + floor * 2;
-        int defense = floor / 3;
-        int speed   = 3 + floor / 2;
+    switch (floor) {
+        case 1: party = { Enemy::Role::Warrior }; break;                       // easy intro
+        case 2: party = { Enemy::Role::Warrior, Enemy::Role::Warrior }; break; // a little harder
+        case 4: party = { Enemy::Role::Warrior, Enemy::Role::Healer }; break;  // first sustain fight
+        case 5: party = { Enemy::Role::Warrior,
+                          Enemy::Role::Healer,
+                          Enemy::Role::Healer }; break;                        // kill the healers first
+        case 7: party = { Enemy::Role::Warrior, Enemy::Role::Archer }; break;
+        case 8: party = { Enemy::Role::Warrior,
+                          Enemy::Role::Archer,
+                          Enemy::Role::Healer }; break;                        // harder than 7
+        default: party = { Enemy::Role::Warrior }; break;
+    }
 
-        Stats enemyStats(attack, hp, defense, speed);
+    // Number duplicates ("Healer 1", "Healer 2")
+    std::map<Enemy::Role, int> counts;
 
-        group.emplace_back(
-            "Enemy " + std::to_string(i + 1),
-            enemyStats,
-            floor + 1,
-            floor,
-            false
-        );
+    for (Enemy::Role role : party) {
+        Stats stats = statsForRole(role, floor);
+        std::string name = nameForRole(role);
+
+        ++counts[role];
+        if (counts[role] > 1) {
+            name += " " + std::to_string(counts[role]);
+        }
+
+        group.emplace_back(name, stats,
+                           floor + 1, floor, false, role);
     }
     return group;
 }
