@@ -6,10 +6,12 @@ Enemy::Enemy(const std::string& name,
              const Stats& stats,
              int level,
              int floorNumber,
-             bool boss)
+             bool boss,
+             Role role)
     : Actor(name, stats, level),
       boss(boss),
-      floorNumber(floorNumber) {}
+      floorNumber(floorNumber),
+      role(boss ? Role::Boss : role) {}
 
 bool Enemy::isBoss() const {
     return boss;
@@ -17,6 +19,10 @@ bool Enemy::isBoss() const {
 
 int Enemy::getFloorNumber() const {
     return floorNumber;
+}
+
+Enemy::Role Enemy::getRole() const {
+    return role;
 }
 
 void Enemy::takeTurn(Actor& target) {
