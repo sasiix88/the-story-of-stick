@@ -2,22 +2,22 @@
 #include <stdexcept>
 
 bool SpawnManager::isBossFloor(int floor) {
-    return floor == 5 || floor == 10 || floor == 15;
+    return floor == 3 || floor == 6 || floor == 9;
 }
 
 std::string SpawnManager::getRegionForFloor(int floor) {
-    if (floor < 1 || floor > 15) {
+    if (floor < 1 || floor > 9) {
         throw std::out_of_range("Invalid floor");
     }
-    if (floor <= 5)  return "Volcanic Depths";
-    if (floor <= 10) return "Frozen Kingdom";
+    if (floor <= 3)  return "Volcanic Depths";
+    if (floor <= 6) return "Frozen Kingdom";
     return "Ancient Grand Hall";
 }
 
 Enemy SpawnManager::createEnemyForFloor(
     int floor, const Player& player) {
 
-    if (floor < 1 || floor > 15) {
+    if (floor < 1 || floor > 9) {
         throw std::out_of_range("Invalid floor");
     }
 
@@ -48,7 +48,7 @@ Enemy SpawnManager::createEnemyForFloor(
 std::vector<Enemy> SpawnManager::createEnemyGroup(
     int floor, const Player& player) {
 
-    if (floor < 1 || floor > 15) {
+    if (floor < 1 || floor > 9) {
         throw std::out_of_range("Invalid floor");
     }
 
@@ -65,8 +65,8 @@ std::vector<Enemy> SpawnManager::createEnemyGroup(
         );
 
         std::string bossName =
-            floor == 15 ? "The Final Guardian" :
-            floor == 10 ? "Frost Sovereign" :
+            floor == 9 ? "The Final Guardian" :
+            floor == 6 ? "Frost Sovereign" :
                           "Inferno King";
 
         group.emplace_back(bossName, bossStats,
