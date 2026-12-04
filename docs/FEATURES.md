@@ -51,7 +51,7 @@ Each floor has a fixed party composition, so difficulty ramps in a controlled wa
 | 2 | 2 Warriors |
 | 3 | **Boss: Inferno King** |
 | 4 | 1 Warrior + 1 Healer (first sustain fight) |
-| 5 | 1 Warrior + 2 Healers (kill the healers first) |
+| 5 | 2 Warriors + 1 Healer (kill the healer first) |
 | 6 | **Boss: Frost Sovereign** |
 | 7 | 1 Warrior + 1 Archer |
 | 8 | 1 Warrior + 1 Archer + 1 Healer |
