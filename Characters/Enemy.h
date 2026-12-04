@@ -18,6 +18,14 @@ private:
     Role role;
 
 public:
+    // Boss fight state (managed by the battle loop)
+    int bossTurns = 0;      // turns taken since fight start
+    int frostbiteCd = 0;    // turns until Frostbite is available again
+    int arrowRainCd = 0;     // turns until Arrow Rain is available again
+    bool mendUsed = false;   // Glacial Mend (one-time heal) already used
+    bool enraged = false;    // Inferno King enrage state
+
+private:
     Enemy(const std::string& name,
           const Stats& stats,
           int level,
