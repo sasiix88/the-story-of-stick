@@ -491,7 +491,8 @@ void Game::drawStickman(float x, float y,
                         float scale,
                         std::uint8_t alpha,
                         WeaponStyle weapon,
-                        bool bossAura) {
+                        bool bossAura,
+                        bool facingLeft) {
     float bounce = std::sin(animationTime * 5.0f) * 3.0f * scale;
     y += bounce;
 
@@ -499,6 +500,9 @@ void Game::drawStickman(float x, float y,
     body.a = alpha;
     sf::Color dark(30, 30, 40);
     dark.a = alpha;
+
+    // Enemies face the player: every horizontal offset is mirrored
+    const float s = facingLeft ? -1.0f : 1.0f;
 
     // Pulsing aura behind bosses
     if (bossAura) {
@@ -519,9 +523,9 @@ void Game::drawStickman(float x, float y,
 
     sf::CircleShape eye(3.0f * scale);
     eye.setFillColor(dark);
-    eye.setPosition({x - 9.0f * scale, y + 7.0f * scale});
+    eye.setPosition({x + s * -9.0f * scale, y + 7.0f * scale});
     window.draw(eye);
-    eye.setPosition({x + 4.0f * scale, y + 7.0f * scale});
+    eye.setPosition({x + s * 4.0f * scale, y + 7.0f * scale});
     window.draw(eye);
 
     // Body
@@ -535,21 +539,21 @@ void Game::drawStickman(float x, float y,
 
     if (attacking && weapon == WeaponStyle::Bow) {
         // Shooting pose: front arm extended holding the bow
-        drawLimb(x, y + 52.0f * scale, x + 32.0f * scale, y + 55.0f * scale, th, body);
-        drawLimb(x, y + 52.0f * scale, x + 20.0f * scale, y + 74.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * 32.0f * scale, y + 55.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * 20.0f * scale, y + 74.0f * scale, th, body);
     } else if (attacking && (weapon == WeaponStyle::Staff
-                             || weapon == WeaponStyle::IceStaff)) {
+                          || weapon == WeaponStyle::IceStaff)) {
         // Casting pose: staff arm raised high
-        drawLimb(x, y + 52.0f * scale, x + 26.0f * scale, y + 20.0f * scale, th, body);
-        drawLimb(x, y + 52.0f * scale, x - 24.0f * scale, y + 74.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * 26.0f * scale, y + 20.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * -24.0f * scale, y + 74.0f * scale, th, body);
     } else if (attacking) {
         // Melee swing
-        drawLimb(x, y + 52.0f * scale, x - 15.0f * scale, y + 75.0f * scale, th, body);
-        drawLimb(x, y + 52.0f * scale, x + 45.0f * scale, y + 50.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * -15.0f * scale, y + 75.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * 45.0f * scale, y + 50.0f * scale, th, body);
     } else {
         // Idle
-        drawLimb(x, y + 52.0f * scale, x - 27.0f * scale, y + 75.0f * scale, th, body);
-        drawLimb(x, y + 52.0f * scale, x + 27.0f * scale, y + 72.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * -27.0f * scale, y + 75.0f * scale, th, body);
+        drawLimb(x, y + 52.0f * scale, x + s * 27.0f * scale, y + 72.0f * scale, th, body);
     }
 
     // Legs
@@ -563,134 +567,46 @@ void Game::drawStickman(float x, float y,
         sf::Color wood(110, 75, 45);
 
         if (attacking) {
-            // Sword thrust forward
+            // Sword thrust forward, toward whoever they face
             sf::RectangleShape blade({56.0f * scale, 6.0f * scale});
             blade.setFillColor(steel);
-            blade.setPosition({x + 42.0f * scale, y + 47.0f * scale});
+            blade.setPosition({x + s * 42.0f * scale, y + 47.0f * scale});
             window.draw(blade);
             sf::RectangleShape guard({6.0f * scale, 24.0f * scale});
             guard.setFillColor(gold);
-            guard.setPosition({x + 36.0f * scale, y + 38.0f * scale});
+            guard.setPosition({x + s * 36.0f * scale, y + 38.0f * scale});
             window.draw(guard);
             sf::RectangleShape grip({18.0f * scale, 6.0f * scale});
             grip.setFillColor(wood);
-            grip.setPosition({x + 18.0f * scale, y + 47.0f * scale});
+            grip.setPosition({x + s * 18.0f * scale, y + 47.0f * scale});
             window.draw(grip);
             sf::CircleShape pommel(4.0f * scale);
             pommel.setFillColor(gold);
-            pommel.setPosition({x + 12.0f * scale, y + 45.0f * scale});
+            pommel.setPosition({x + s * 12.0f * scale, y + 45.0f * scale});
             window.draw(pommel);
 
             sf::RectangleShape slash({8.0f, 70.0f * scale});
             slash.setFillColor(sf::Color(255, 255, 255, 160));
-            slash.setPosition({x + 90.0f * scale, y + 15.0f * scale});
+            slash.setPosition({x + s * 90.0f * scale, y + 15.0f * scale});
             window.draw(slash);
         } else {
             // Sword resting beside the body, pointing up
             sf::RectangleShape blade({6.0f * scale, 54.0f * scale});
             blade.setFillColor(steel);
-            blade.setPosition({x + 22.0f * scale, y - 4.0f * scale});
+            blade.setPosition({x + s * 22.0f * scale, y - 4.0f * scale});
             window.draw(blade);
             sf::RectangleShape guard({22.0f * scale, 6.0f * scale});
             guard.setFillColor(gold);
-            guard.setPosition({x + 14.0f * scale, y + 50.0f * scale});
+            guard.setPosition({x + s * 14.0f * scale, y + 50.0f * scale});
             window.draw(guard);
             sf::RectangleShape grip({6.0f * scale, 14.0f * scale});
             grip.setFillColor(wood);
-            grip.setPosition({x + 22.0f * scale, y + 56.0f * scale});
+            grip.setPosition({x + s * 22.0f * scale, y + 56.0f * scale});
             window.draw(grip);
             sf::CircleShape pommel(4.0f * scale);
             pommel.setFillColor(gold);
-            pommel.setPosition({x + 21.0f * scale, y + 70.0f * scale});
+            pommel.setPosition({x + s * 21.0f * scale, y + 70.0f * scale});
             window.draw(pommel);
-        }
-    } else if (weapon == WeaponStyle::Staff) {
-        sf::RectangleShape staff({5.0f * scale, 58.0f * scale});
-        staff.setFillColor(sf::Color(120, 85, 50));
-        staff.setPosition({x + 24.0f * scale, y + 30.0f * scale});
-        window.draw(staff);
-
-        float glow = attacking ? 1.0f : 0.6f + 0.4f * std::sin(animationTime * 4.0f);
-        sf::Color orbColor(170, 120, 255);
-        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
-        sf::CircleShape orb(8.0f * scale);
-        orb.setFillColor(orbColor);
-        orb.setPosition({x + 18.5f * scale, y + 18.0f * scale});
-        window.draw(orb);
-
-        if (attacking) {
-            // Magic sparks around the orb while casting
-            for (int i = 0; i < 4; ++i) {
-                float ang = animationTime * 6.0f + i * 1.57f;
-                sf::CircleShape spark(2.5f * scale);
-                spark.setFillColor(sf::Color(220, 190, 255, alpha));
-                spark.setPosition({x + 22.5f * scale + std::cos(ang) * 14.0f * scale,
-                                   y + 22.0f * scale + std::sin(ang) * 14.0f * scale});
-                window.draw(spark);
-            }
-        }
-    } else if (weapon == WeaponStyle::Bow) {
-        // Curved bow: two wooden limbs and a string
-        float bx = x + 40.0f * scale;
-        sf::Color woodC(140, 95, 55);
-        drawLimb(bx - 8.0f * scale, y + 30.0f * scale,
-                 bx + 4.0f * scale, y + 58.0f * scale, 4.0f * scale, woodC);
-        drawLimb(bx + 4.0f * scale, y + 58.0f * scale,
-                 bx - 8.0f * scale, y + 86.0f * scale, 4.0f * scale, woodC);
-        drawLimb(bx - 8.0f * scale, y + 30.0f * scale,
-                 bx - 8.0f * scale, y + 86.0f * scale, 1.5f * scale,
-                 sf::Color(235, 235, 235));
-
-        if (attacking) {
-            // Arrow nocked and drawn
-            drawLimb(bx - 26.0f * scale, y + 58.0f * scale,
-                     bx + 14.0f * scale, y + 58.0f * scale, 3.0f * scale,
-                     sf::Color(240, 240, 240));
-        }
-    } else if (weapon == WeaponStyle::Club) {
-        // The Inferno King's metal club
-        sf::RectangleShape handle({7.0f * scale, 45.0f * scale});
-        handle.setFillColor(sf::Color(150, 155, 165));
-        if (attacking) {
-            handle.setRotation(sf::degrees(-90.0f));
-            handle.setPosition({x - 40.0f * scale, y + 40.0f * scale});
-        } else {
-            handle.setPosition({x - 28.0f * scale, y + 45.0f * scale});
-        }
-        window.draw(handle);
-
-        sf::CircleShape knob(9.0f * scale);
-        knob.setFillColor(sf::Color(110, 115, 125));
-        if (attacking) {
-            knob.setPosition({x - 58.0f * scale, y + 32.0f * scale});
-        } else {
-            knob.setPosition({x - 34.0f * scale, y + 32.0f * scale});
-        }
-        window.draw(knob);
-    } else if (weapon == WeaponStyle::IceStaff) {
-        // The Frost Sovereign's icy staff
-        sf::RectangleShape staff({5.0f * scale, 58.0f * scale});
-        staff.setFillColor(sf::Color(150, 185, 215));
-        staff.setPosition({x + 24.0f * scale, y + 30.0f * scale});
-        window.draw(staff);
-
-        float glow = attacking ? 1.0f : 0.6f + 0.4f * std::sin(animationTime * 4.0f);
-        sf::Color orbColor(150, 225, 255);
-        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
-        sf::CircleShape orb(9.0f * scale);
-        orb.setFillColor(orbColor);
-        orb.setPosition({x + 17.5f * scale, y + 16.0f * scale});
-        window.draw(orb);
-
-        if (attacking) {
-            for (int i = 0; i < 4; ++i) {
-                float ang = animationTime * 6.0f + i * 1.57f;
-                sf::CircleShape spark(2.5f * scale);
-                spark.setFillColor(sf::Color(220, 245, 255, alpha));
-                spark.setPosition({x + 22.0f * scale + std::cos(ang) * 15.0f * scale,
-                                   y + 20.5f * scale + std::sin(ang) * 15.0f * scale});
-                window.draw(spark);
-            }
         }
     } else if (weapon == WeaponStyle::GoldSword) {
         // The Final Guardian's golden blade
@@ -701,52 +617,140 @@ void Game::drawStickman(float x, float y,
         if (attacking) {
             sf::RectangleShape blade({60.0f * scale, 7.0f * scale});
             blade.setFillColor(gold);
-            blade.setPosition({x + 42.0f * scale, y + 47.0f * scale});
+            blade.setPosition({x + s * 42.0f * scale, y + 47.0f * scale});
             window.draw(blade);
             sf::RectangleShape guard({7.0f * scale, 26.0f * scale});
             guard.setFillColor(goldDark);
-            guard.setPosition({x + 36.0f * scale, y + 37.0f * scale});
+            guard.setPosition({x + s * 36.0f * scale, y + 37.0f * scale});
             window.draw(guard);
             sf::RectangleShape grip({18.0f * scale, 7.0f * scale});
             grip.setFillColor(wood);
-            grip.setPosition({x + 18.0f * scale, y + 47.0f * scale});
+            grip.setPosition({x + s * 18.0f * scale, y + 47.0f * scale});
             window.draw(grip);
 
             sf::RectangleShape slash({8.0f, 75.0f * scale});
             slash.setFillColor(sf::Color(255, 230, 150, 160));
-            slash.setPosition({x + 95.0f * scale, y + 12.0f * scale});
+            slash.setPosition({x + s * 95.0f * scale, y + 12.0f * scale});
             window.draw(slash);
         } else {
             sf::RectangleShape blade({7.0f * scale, 58.0f * scale});
             blade.setFillColor(gold);
-            blade.setPosition({x + 22.0f * scale, y - 6.0f * scale});
+            blade.setPosition({x + s * 22.0f * scale, y - 6.0f * scale});
             window.draw(blade);
             sf::RectangleShape guard({24.0f * scale, 7.0f * scale});
             guard.setFillColor(goldDark);
-            guard.setPosition({x + 13.0f * scale, y + 52.0f * scale});
+            guard.setPosition({x + s * 13.0f * scale, y + 52.0f * scale});
             window.draw(guard);
             sf::RectangleShape grip({7.0f * scale, 14.0f * scale});
             grip.setFillColor(wood);
-            grip.setPosition({x + 22.0f * scale, y + 59.0f * scale});
+            grip.setPosition({x + s * 22.0f * scale, y + 59.0f * scale});
             window.draw(grip);
         }
+    } else if (weapon == WeaponStyle::Staff) {
+        sf::RectangleShape staff({5.0f * scale, 58.0f * scale});
+        staff.setFillColor(sf::Color(120, 85, 50));
+        staff.setPosition({x + s * 24.0f * scale, y + 30.0f * scale});
+        window.draw(staff);
+
+        float glow = attacking ? 1.0f : 0.6f + 0.4f * std::sin(animationTime * 4.0f);
+        sf::Color orbColor(170, 120, 255);
+        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
+        sf::CircleShape orb(8.0f * scale);
+        orb.setFillColor(orbColor);
+        orb.setPosition({x + s * 18.5f * scale, y + 18.0f * scale});
+        window.draw(orb);
+
+        if (attacking) {
+            // Magic sparks around the orb while casting
+            for (int i = 0; i < 4; ++i) {
+                float ang = animationTime * 6.0f + i * 1.57f;
+                sf::CircleShape spark(2.5f * scale);
+                spark.setFillColor(sf::Color(220, 190, 255, alpha));
+                spark.setPosition({x + s * (22.5f + std::cos(ang) * 14.0f) * scale,
+                                   y + (22.0f + std::sin(ang) * 14.0f) * scale});
+                window.draw(spark);
+            }
+        }
+    } else if (weapon == WeaponStyle::IceStaff) {
+        // The Frost Sovereign's icy staff
+        sf::RectangleShape staff({5.0f * scale, 58.0f * scale});
+        staff.setFillColor(sf::Color(150, 185, 215));
+        staff.setPosition({x + s * 24.0f * scale, y + 30.0f * scale});
+        window.draw(staff);
+
+        float glow = attacking ? 1.0f : 0.6f + 0.4f * std::sin(animationTime * 4.0f);
+        sf::Color orbColor(150, 225, 255);
+        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
+        sf::CircleShape orb(9.0f * scale);
+        orb.setFillColor(orbColor);
+        orb.setPosition({x + s * 17.5f * scale, y + 16.0f * scale});
+        window.draw(orb);
+
+        if (attacking) {
+            for (int i = 0; i < 4; ++i) {
+                float ang = animationTime * 6.0f + i * 1.57f;
+                sf::CircleShape spark(2.5f * scale);
+                spark.setFillColor(sf::Color(220, 245, 255, alpha));
+                spark.setPosition({x + s * (22.0f + std::cos(ang) * 15.0f) * scale,
+                                   y + (20.5f + std::sin(ang) * 15.0f) * scale});
+                window.draw(spark);
+            }
+        }
+    } else if (weapon == WeaponStyle::Bow) {
+        // Curved bow: two wooden limbs and a string, aimed at whoever they face
+        float bx = x + s * 40.0f * scale;
+        sf::Color woodC(140, 95, 55);
+        drawLimb(bx - s * 8.0f * scale, y + 30.0f * scale,
+                 bx + s * 4.0f * scale, y + 58.0f * scale, 4.0f * scale, woodC);
+        drawLimb(bx + s * 4.0f * scale, y + 58.0f * scale,
+                 bx - s * 8.0f * scale, y + 86.0f * scale, 4.0f * scale, woodC);
+        drawLimb(bx - s * 8.0f * scale, y + 30.0f * scale,
+                 bx - s * 8.0f * scale, y + 86.0f * scale, 1.5f * scale,
+                 sf::Color(235, 235, 235));
+
+        if (attacking) {
+            // Arrow nocked and drawn, pointing at the target
+            drawLimb(bx - s * 26.0f * scale, y + 58.0f * scale,
+                     bx + s * 14.0f * scale, y + 58.0f * scale, 3.0f * scale,
+                     sf::Color(240, 240, 240));
+        }
+    } else if (weapon == WeaponStyle::Club) {
+        // The Inferno King's metal club
+        sf::RectangleShape handle({7.0f * scale, 45.0f * scale});
+        handle.setFillColor(sf::Color(150, 155, 165));
+        if (attacking) {
+            handle.setRotation(sf::degrees(facingLeft ? 90.0f : -90.0f));
+            handle.setPosition({x + s * -40.0f * scale, y + 40.0f * scale});
+        } else {
+            handle.setPosition({x + s * -28.0f * scale, y + 45.0f * scale});
+        }
+        window.draw(handle);
+
+        sf::CircleShape knob(9.0f * scale);
+        knob.setFillColor(sf::Color(110, 115, 125));
+        if (attacking) {
+            knob.setPosition({x + s * -58.0f * scale, y + 32.0f * scale});
+        } else {
+            knob.setPosition({x + s * -34.0f * scale, y + 32.0f * scale});
+        }
+        window.draw(knob);
     } else if (weapon == WeaponStyle::Guard) {
-        // Shield in the left hand
+        // Shield on the outward side
         sf::RectangleShape shield({10.0f * scale, 42.0f * scale});
         shield.setFillColor(sf::Color(90, 110, 150));
         shield.setOutlineThickness(2.0f);
         shield.setOutlineColor(sf::Color(200, 200, 220));
-        shield.setPosition({x - 34.0f * scale, y + 45.0f * scale});
+        shield.setPosition({x + s * -34.0f * scale, y + 45.0f * scale});
         window.draw(shield);
 
-        // Short sword in the right hand
+        // Short sword in the other hand
         sf::RectangleShape blade({4.0f * scale, 32.0f * scale});
         blade.setFillColor(sf::Color(200, 200, 200));
         if (attacking) {
-            blade.setRotation(sf::degrees(-90.0f));
-            blade.setPosition({x - 40.0f * scale, y + 40.0f * scale});
+            blade.setRotation(sf::degrees(facingLeft ? 90.0f : -90.0f));
+            blade.setPosition({x + s * -40.0f * scale, y + 40.0f * scale});
         } else {
-            blade.setPosition({x + 25.0f * scale, y + 48.0f * scale});
+            blade.setPosition({x + s * 25.0f * scale, y + 48.0f * scale});
         }
         window.draw(blade);
     }
@@ -1719,7 +1723,7 @@ void Game::render() {
                 }
             }
             drawStickman(enemyX, enemyY, enemyIsAttacking,
-                         enemyColor, enemyScale, 255, enemyWeapon, isBoss);
+                         enemyColor, enemyScale, 255, enemyWeapon, isBoss, true);
 
             std::string name = enemy.getName();
             if (isBoss) name += " (BOSS)";
@@ -1840,7 +1844,7 @@ void Game::render() {
         // Fading ghosts of defeated enemies
         for (const auto& g : ghosts) {
             std::uint8_t a = static_cast<std::uint8_t>(255 * std::clamp(g.life / 0.6f, 0.0f, 1.0f));
-            drawStickman(g.x, g.y, false, sf::Color(230, 95, 95), g.scale, a, WeaponStyle::None, false);
+            drawStickman(g.x, g.y, false, sf::Color(230, 95, 95), g.scale, a, WeaponStyle::None, false, true);
         }
 
         drawText(message, 35, 565, 18);
