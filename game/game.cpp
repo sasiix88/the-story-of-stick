@@ -537,7 +537,8 @@ void Game::drawStickman(float x, float y,
         // Shooting pose: front arm extended holding the bow
         drawLimb(x, y + 52.0f * scale, x + 32.0f * scale, y + 55.0f * scale, th, body);
         drawLimb(x, y + 52.0f * scale, x + 20.0f * scale, y + 74.0f * scale, th, body);
-    } else if (attacking && weapon == WeaponStyle::Staff) {
+    } else if (attacking && (weapon == WeaponStyle::Staff
+                             || weapon == WeaponStyle::IceStaff)) {
         // Casting pose: staff arm raised high
         drawLimb(x, y + 52.0f * scale, x + 26.0f * scale, y + 20.0f * scale, th, body);
         drawLimb(x, y + 52.0f * scale, x - 24.0f * scale, y + 74.0f * scale, th, body);
@@ -647,8 +648,9 @@ void Game::drawStickman(float x, float y,
                      sf::Color(240, 240, 240));
         }
     } else if (weapon == WeaponStyle::Club) {
+        // The Inferno King's metal club
         sf::RectangleShape handle({7.0f * scale, 45.0f * scale});
-        handle.setFillColor(sf::Color(110, 75, 45));
+        handle.setFillColor(sf::Color(150, 155, 165));
         if (attacking) {
             handle.setRotation(sf::degrees(-90.0f));
             handle.setPosition({x - 40.0f * scale, y + 40.0f * scale});
@@ -658,13 +660,76 @@ void Game::drawStickman(float x, float y,
         window.draw(handle);
 
         sf::CircleShape knob(9.0f * scale);
-        knob.setFillColor(sf::Color(95, 62, 38));
+        knob.setFillColor(sf::Color(110, 115, 125));
         if (attacking) {
             knob.setPosition({x - 58.0f * scale, y + 32.0f * scale});
         } else {
             knob.setPosition({x - 34.0f * scale, y + 32.0f * scale});
         }
         window.draw(knob);
+    } else if (weapon == WeaponStyle::IceStaff) {
+        // The Frost Sovereign's icy staff
+        sf::RectangleShape staff({5.0f * scale, 58.0f * scale});
+        staff.setFillColor(sf::Color(150, 185, 215));
+        staff.setPosition({x + 24.0f * scale, y + 30.0f * scale});
+        window.draw(staff);
+
+        float glow = attacking ? 1.0f : 0.6f + 0.4f * std::sin(animationTime * 4.0f);
+        sf::Color orbColor(150, 225, 255);
+        orbColor.a = static_cast<std::uint8_t>(alpha * glow);
+        sf::CircleShape orb(9.0f * scale);
+        orb.setFillColor(orbColor);
+        orb.setPosition({x + 17.5f * scale, y + 16.0f * scale});
+        window.draw(orb);
+
+        if (attacking) {
+            for (int i = 0; i < 4; ++i) {
+                float ang = animationTime * 6.0f + i * 1.57f;
+                sf::CircleShape spark(2.5f * scale);
+                spark.setFillColor(sf::Color(220, 245, 255, alpha));
+                spark.setPosition({x + 22.0f * scale + std::cos(ang) * 15.0f * scale,
+                                   y + 20.5f * scale + std::sin(ang) * 15.0f * scale});
+                window.draw(spark);
+            }
+        }
+    } else if (weapon == WeaponStyle::GoldSword) {
+        // The Final Guardian's golden blade
+        sf::Color gold(228, 192, 92);
+        sf::Color goldDark(170, 140, 55);
+        sf::Color wood(90, 60, 40);
+
+        if (attacking) {
+            sf::RectangleShape blade({60.0f * scale, 7.0f * scale});
+            blade.setFillColor(gold);
+            blade.setPosition({x + 42.0f * scale, y + 47.0f * scale});
+            window.draw(blade);
+            sf::RectangleShape guard({7.0f * scale, 26.0f * scale});
+            guard.setFillColor(goldDark);
+            guard.setPosition({x + 36.0f * scale, y + 37.0f * scale});
+            window.draw(guard);
+            sf::RectangleShape grip({18.0f * scale, 7.0f * scale});
+            grip.setFillColor(wood);
+            grip.setPosition({x + 18.0f * scale, y + 47.0f * scale});
+            window.draw(grip);
+
+            sf::RectangleShape slash({8.0f, 75.0f * scale});
+            slash.setFillColor(sf::Color(255, 230, 150, 160));
+            slash.setPosition({x + 95.0f * scale, y + 12.0f * scale});
+            window.draw(slash);
+        } else {
+            sf::RectangleShape blade({7.0f * scale, 58.0f * scale});
+            blade.setFillColor(gold);
+            blade.setPosition({x + 22.0f * scale, y - 6.0f * scale});
+            window.draw(blade);
+            sf::RectangleShape guard({24.0f * scale, 7.0f * scale});
+            guard.setFillColor(goldDark);
+            guard.setPosition({x + 13.0f * scale, y + 52.0f * scale});
+            window.draw(guard);
+            sf::RectangleShape grip({7.0f * scale, 14.0f * scale});
+            grip.setFillColor(wood);
+            grip.setPosition({x + 22.0f * scale, y + 59.0f * scale});
+            window.draw(grip);
+        }
     } else if (weapon == WeaponStyle::Guard) {
         // Shield in the left hand
         sf::RectangleShape shield({10.0f * scale, 42.0f * scale});
@@ -1323,6 +1388,42 @@ bool Game::loadGame() {
 }
 
 // -----------------------------------------------------------
+// Boss presentation
+// -----------------------------------------------------------
+
+// Weapon a boss shows, based on its identity and chosen action
+WeaponStyle Game::bossWeaponFor(const Enemy& enemy) const {
+    const std::string& ename = enemy.getName();
+    if (ename == "Inferno King")    return WeaponStyle::Club;
+    if (ename == "Frost Sovereign") return WeaponStyle::IceStaff;
+    // The Final Guardian switches to a bow for Arrow Rain
+    if (enemy.getLastKind() == Enemy::ActionKind::PoisonAttack) {
+        return WeaponStyle::Bow;
+    }
+    return WeaponStyle::GoldSword;
+}
+
+// Whether the boss's current action is performed from afar
+bool Game::bossActionIsRanged(const Enemy& enemy) const {
+    const std::string& ename = enemy.getName();
+
+    if (ename == "Inferno King") {
+        // Smash (16) is melee, the burning skull throw (11) is ranged
+        return enemy.getLastValue() == 11;
+    }
+    if (ename == "Frost Sovereign") {
+        return true; // a caster through and through
+    }
+    // The Final Guardian: Arrow Rain and Frostbite are cast,
+    // the skull throw (16) is thrown, the slash (24) is melee
+    if (enemy.getLastKind() == Enemy::ActionKind::PoisonAttack
+     || enemy.getLastKind() == Enemy::ActionKind::Freeze) {
+        return true;
+    }
+    return enemy.getLastValue() == 16;
+}
+
+// -----------------------------------------------------------
 // Render
 // -----------------------------------------------------------
 
@@ -1586,7 +1687,10 @@ void Game::render() {
             bool isBoss = enemy.isBoss();
             Enemy::Role role = enemy.getRole();
             float enemyScale = isBoss ? 1.5f : roleScale(role);
-            WeaponStyle enemyWeapon = isBoss ? WeaponStyle::Club : roleWeapon(role);
+            WeaponStyle enemyWeapon = isBoss ? bossWeaponFor(enemy)
+                                             : roleWeapon(role);
+            bool enemyRanged = isBoss ? bossActionIsRanged(enemy)
+                                      : (role != Enemy::Role::Warrior);
 
             sf::Color enemyColor = roleColor(role);
             if (isBoss) {
@@ -1607,8 +1711,8 @@ void Game::render() {
 
             if (combatState == CombatState::EnemyAttacking && i == currentAttackerIndex) {
                 enemyIsAttacking = true;
-                // Melee enemies lunge; archers and healers act from afar
-                if (isBoss || role == Enemy::Role::Warrior) {
+                // Melee attacks lunge; casts and throws stay at range
+                if (!enemyRanged) {
                     float progress = combatTimer / 0.8f;
                     float lunge = std::sin(progress * 3.14159f) * -250.0f;
                     enemyX += lunge;
