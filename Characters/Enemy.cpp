@@ -14,8 +14,6 @@ Enemy::Enemy(const std::string& name,
       floorNumber(floorNumber),
       role(boss ? Role::Boss : role) {}
 
-Enemy::~Enemy() = default;
-
 bool Enemy::isBoss() const {
     return boss;
 }
