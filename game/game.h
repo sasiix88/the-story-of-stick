@@ -115,9 +115,14 @@ private:
     void drawTextCentered(const std::string& text,
                           float x, float y, unsigned int size,
                           const sf::Color& color);
+    void drawTextMiddle(const std::string& text,
+                        float centerX, float centerY, unsigned int size,
+                        const sf::Color& color);
+    void drawMenuBackground();
     void drawButton(const std::string& text,
                     float x, float y,
-                    float width, float height);
+                    float width, float height,
+                    bool ghost = false);
     void drawStickman(float x, float y,
                       bool attacking,
                       const sf::Color& color,
@@ -143,7 +148,8 @@ private:
     void addButton(const std::string& label,
                    float x, float y,
                    float width, float height,
-                   std::function<void()> onClick);
+                   std::function<void()> onClick,
+                   bool ghost = false);
 
     // Gameplay
     void startNewGame(const std::string& className);
