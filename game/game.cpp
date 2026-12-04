@@ -482,6 +482,9 @@ void Game::startNewGame(const std::string& className) {
 
 void Game::createEnemyGroup() {
     enemies = SpawnManager::createEnemyGroup(player->getFloor(), *player);
+    for (auto& e : enemies) {
+        e->setParty(&enemies);
+    }
     selectedEnemy = 0;
     frozenTurns = 0;
     poisonTurns = 0;
@@ -521,7 +524,7 @@ void Game::updateCombat(float deltaTime) {
                     player->spendMana(8);
                     dmg *= 2;
                 }
-                enemies[selectedEnemy].takeDamage(dmg);
+                enemies[selectedEnemy]->takeDamage(dmg);
                 message = "You and Ember hit for " + std::to_string(dmg) + " damage!";
 
                 // Floating damage number over the target
@@ -536,78 +539,10 @@ void Game::updateCombat(float deltaTime) {
                 }
             }
         } else if (combatState == CombatState::EnemyAttacking) {
-            Enemy& actor = enemies[currentAttackerIndex];
-            Enemy::Role role = actor.getRole();
-
-            if (actor.isBoss()) {
-                bossTurn(actor);
-            } else if (role == Enemy::Role::Healer) {
-                // Healer: heal the most wounded ally (never itself)
-                int target = -1;
-                int mostMissing = 0;
-                for (size_t i = 0; i < enemies.size(); ++i) {
-                    if (static_cast<int>(i) == currentAttackerIndex) continue;
-                    if (!enemies[i].isAlive()) continue;
-                    int missing = enemies[i].getMaxHP() - enemies[i].getCurrentHP();
-                    if (missing > mostMissing) {
-                        mostMissing = missing;
-                        target = static_cast<int>(i);
-                    }
-                }
-
-                if (target >= 0) {
-                    int heal = 8 + player->getFloor() * 2;
-                    int before = enemies[target].getCurrentHP();
-                    enemies[target].setCurrentHP(before + heal);
-                    int healed = enemies[target].getCurrentHP() - before;
-
-                    message = actor.getName() + " heals " + enemies[target].getName() + "!";
-                    spawnDamageNumber(
-                        "+" + std::to_string(healed),
-                        730.0f, 150.0f + target * 105.0f,
-                        sf::Color(90, 230, 120),
-                        22);
-                } else {
-                    // Nothing to heal: weak attack
-                    int dmg = actor.getStats().getAttackPower();
-                    player->takeDamage(dmg);
-                    message = actor.getName() + " attacks for " + std::to_string(dmg) + "!";
-                    spawnDamageNumber(
-                        std::to_string(dmg),
-                        250.0f, 245.0f,
-                        sf::Color(255, 90, 90),
-                        20);
-                    playerHitFlash = 0.25f;
-                }
-            } else if (role == Enemy::Role::Archer &&
-                       actor.getCurrentHP() < actor.getMaxHP() / 2) {
-                // Archer: bandages itself when badly wounded
-                int heal = 8 + player->getFloor() * 2;
-                int before = actor.getCurrentHP();
-                actor.setCurrentHP(before + heal);
-                int healed = actor.getCurrentHP() - before;
-
-                message = actor.getName() + " bandages up (+" + std::to_string(healed) + ")!";
-                spawnDamageNumber(
-                    "+" + std::to_string(healed),
-                    730.0f, 150.0f + currentAttackerIndex * 105.0f,
-                    sf::Color(90, 230, 120),
-                    22);
-            } else {
-                // Warrior: attack the player
-                int dmg = actor.getStats().getAttackPower();
-                player->takeDamage(dmg);
-                message = "You took " + std::to_string(dmg) + " damage!";
-
-                // Floating damage number over the player
-                spawnDamageNumber(
-                    std::to_string(dmg),
-                    250.0f, 245.0f,
-                    sf::Color(255, 90, 90),
-                    24);
-
-                playerHitFlash = 0.25f;
-            }
+            // The enemy decides AND acts polymorphically; the Game only presents it
+            Enemy& actor = *enemies[currentAttackerIndex];
+            actor.takeTurn(*player);
+            presentEnemyAction(actor);
         }
     }
 
@@ -632,7 +567,7 @@ void Game::updateCombat(float deltaTime) {
                 currentAttackerIndex = -1;
             } else {
                 currentAttackerIndex++;
-                while (currentAttackerIndex < enemies.size() && !enemies[currentAttackerIndex].isAlive()) {
+                while (currentAttackerIndex < enemies.size() && !enemies[currentAttackerIndex]->isAlive()) {
                     currentAttackerIndex++;
                 }
 
@@ -640,7 +575,7 @@ void Game::updateCombat(float deltaTime) {
                     combatState = CombatState::EnemyAttacking;
                     combatTimer = 0.0f;
                     damageDealt = false;
-                    message = enemies[currentAttackerIndex].getName() + " is attacking...";
+                    message = enemies[currentAttackerIndex]->getName() + " is attacking...";
                 } else {
                     // Poison ticks at the start of the player's turn (ignores defense)
                     if (poisonTurns > 0) {
@@ -679,105 +614,81 @@ void Game::updateCombat(float deltaTime) {
     }
 }
 
-void Game::bossTurn(Enemy& boss) {
-    int floor = boss.getFloorNumber();
-    boss.bossTurns++;
-
-    // Cooldowns tick down at the start of every boss turn
-    if (boss.frostbiteCd > 0) boss.frostbiteCd--;
-    if (boss.arrowRainCd > 0) boss.arrowRainCd--;
-
-    auto hitPlayer = [&](int power, const std::string& text) {
-        player->takeDamage(power);
-        int dealt = std::max(1, power - player->getStats().getDefense());
-        message = text + " You took " + std::to_string(dealt) + " damage!";
-        spawnDamageNumber(
-            std::to_string(dealt),
-            250.0f, 245.0f,
-            sf::Color(255, 90, 90),
-            24);
-        playerHitFlash = 0.25f;
-    };
-
-    // ---------------- Boss 1: The Inferno King (floor 3) ----------------
-    // The stupid angry one: only attacks, gets worse when hurt
-    if (floor == 3) {
-        if (!boss.enraged && boss.getCurrentHP() < boss.getMaxHP() * 3 / 10) {
-            boss.enraged = true;
-            message = "The Inferno King is ENRAGED! He will only Smash now!";
-            return;
-        }
-
-        bool smash = boss.enraged || (std::rand() % 3 != 0);
-        if (smash) {
-            hitPlayer(16, "The Inferno King SMASHES you with his metal club!");
-        } else {
-            hitPlayer(11, "The Inferno King throws a burning skull at you!");
-        }
-        return;
-    }
-
-    // ---------------- Boss 2: The Frost Sovereign (floor 6) ----------------
-    // The calculating mage: Ice Lance, Frostbite (freeze), one-time self-heal
-    if (floor == 6) {
-        if (!boss.mendUsed && boss.getCurrentHP() < boss.getMaxHP() / 4) {
-            boss.mendUsed = true;
-            int heal = boss.getMaxHP() * 35 / 100;
-            int before = boss.getCurrentHP();
-            boss.setCurrentHP(before + heal);
-            int healed = boss.getCurrentHP() - before;
-
-            message = "The Frost Sovereign knits his wounds with ice! (+" + std::to_string(healed) + " HP)";
+void Game::presentEnemyAction(Enemy& actor) {
+    // Present the result of the enemy's polymorphic takeTurn() call:
+    // messages, floating numbers, and player status effects live here,
+    // the behavior itself lives in the enemy classes.
+    switch (actor.getLastKind()) {
+        case Enemy::ActionKind::Attack: {
+            int dealt = player->getLastDamageTaken();
+            message = actor.getLastText() + " You took " + std::to_string(dealt) + " damage!";
             spawnDamageNumber(
-                "+" + std::to_string(healed),
-                730.0f, 150.0f,
-                sf::Color(90, 230, 120),
-                26);
-            return;
+                std::to_string(dealt),
+                250.0f, 245.0f,
+                sf::Color(255, 90, 90),
+                24);
+            playerHitFlash = 0.25f;
+            break;
         }
 
-        if (boss.frostbiteCd <= 0 && boss.bossTurns >= 2) {
-            boss.frostbiteCd = 6;
+        case Enemy::ActionKind::PoisonAttack: {
+            int dealt = player->getLastDamageTaken();
+            poisonTurns = 2;
+            message = actor.getLastText() + " You took " + std::to_string(dealt) + " damage!";
+            spawnDamageNumber(
+                std::to_string(dealt),
+                250.0f, 245.0f,
+                sf::Color(255, 90, 90),
+                24);
+            spawnDamageNumber(
+                "POISON",
+                250.0f, 205.0f,
+                sf::Color(190, 130, 240),
+                22);
+            playerHitFlash = 0.25f;
+            break;
+        }
+
+        case Enemy::ActionKind::HealAlly: {
+            int idx = actor.getLastTargetIndex();
+            message = actor.getLastText() + " (+" + std::to_string(actor.getLastValue()) + " HP)";
+            if (idx >= 0 && idx < static_cast<int>(enemies.size())) {
+                spawnDamageNumber(
+                    "+" + std::to_string(actor.getLastValue()),
+                    730.0f, 150.0f + idx * 105.0f,
+                    sf::Color(90, 230, 120),
+                    22);
+            }
+            break;
+        }
+
+        case Enemy::ActionKind::HealSelf: {
+            message = actor.getLastText() + " (+" + std::to_string(actor.getLastValue()) + " HP)";
+            if (currentAttackerIndex >= 0 && currentAttackerIndex < static_cast<int>(enemies.size())) {
+                spawnDamageNumber(
+                    "+" + std::to_string(actor.getLastValue()),
+                    730.0f, 150.0f + currentAttackerIndex * 105.0f,
+                    sf::Color(90, 230, 120),
+                    22);
+            }
+            break;
+        }
+
+        case Enemy::ActionKind::Freeze: {
             frozenTurns = 1;
-            message = "FROSTBITE! You are frozen and lose your next turn!";
+            message = actor.getLastText();
             spawnDamageNumber(
                 "FROZEN",
                 250.0f, 210.0f,
                 sf::Color(140, 220, 255),
                 22);
-            return;
+            break;
         }
 
-        hitPlayer(15, "The Frost Sovereign pierces you with an Ice Lance!");
-        return;
-    }
-
-    // ---------------- Boss 3: The Final Guardian (floor 9) ----------------
-    // The final exam: both previous bosses' tricks plus Arrow Rain poison
-    if (boss.arrowRainCd <= 0 && boss.bossTurns >= 3) {
-        boss.arrowRainCd = 5;
-        poisonTurns = 2;
-        hitPlayer(12, "ARROW RAIN! You are poisoned for 2 turns!");
-        return;
-    }
-
-    if (boss.frostbiteCd <= 0 && boss.bossTurns >= 2) {
-        boss.frostbiteCd = 6;
-        frozenTurns = 1;
-        message = "FROSTBITE! You are frozen and lose your next turn!";
-        spawnDamageNumber(
-            "FROZEN",
-            250.0f, 210.0f,
-            sf::Color(140, 220, 255),
-            22);
-        return;
-    }
-
-    bool slash = (std::rand() % 3 != 0);
-    if (slash) {
-        hitPlayer(20, "The Final Guardian slashes you with his greatsword!");
-    } else {
-        hitPlayer(13, "The Final Guardian throws a burning skull at you!");
+        case Enemy::ActionKind::Enrage:
+        default:
+            message = actor.getLastText();
+            break;
     }
 }
 
@@ -785,7 +696,7 @@ void Game::performEnemyPhase() {
     if (!player) return;
 
     currentAttackerIndex = 0;
-    while (currentAttackerIndex < enemies.size() && !enemies[currentAttackerIndex].isAlive()) {
+    while (currentAttackerIndex < enemies.size() && !enemies[currentAttackerIndex]->isAlive()) {
         currentAttackerIndex++;
     }
 
@@ -793,7 +704,7 @@ void Game::performEnemyPhase() {
         combatState = CombatState::EnemyAttacking;
         combatTimer = 0.0f;
         damageDealt = false;
-        message = enemies[currentAttackerIndex].getName() + " is attacking...";
+        message = enemies[currentAttackerIndex]->getName() + " is attacking...";
     } else {
         message = "Your turn!";
         combatState = CombatState::PlayerIdle;
@@ -803,10 +714,10 @@ void Game::performEnemyPhase() {
 void Game::removeDefeatedEnemies() {
     // Leave a fading ghost at each defeated enemy's position
     for (size_t i = 0; i < enemies.size(); ++i) {
-        if (!enemies[i].isAlive()) {
-            float scale = enemies[i].isBoss() ? 1.5f
-                        : enemies[i].getRole() == Enemy::Role::Healer ? 0.9f
-                        : enemies[i].getRole() == Enemy::Role::Archer ? 0.95f
+        if (!enemies[i]->isAlive()) {
+            float scale = enemies[i]->isBoss() ? 1.5f
+                        : enemies[i]->getRole() == Enemy::Role::Healer ? 0.9f
+                        : enemies[i]->getRole() == Enemy::Role::Archer ? 0.95f
                         : 1.0f;
             ghosts.push_back({700.0f, 150.0f + i * 105.0f, 0.6f, scale});
         }
@@ -815,7 +726,7 @@ void Game::removeDefeatedEnemies() {
     enemies.erase(
         std::remove_if(
             enemies.begin(), enemies.end(),
-            [](const Enemy& enemy) { return !enemy.isAlive(); }
+            [](const std::unique_ptr<Enemy>& enemy) { return !enemy->isAlive(); }
         ),
         enemies.end()
     );
@@ -1133,7 +1044,7 @@ void Game::render() {
             float y = 145.0f + i * 105.0f;
             if (y > 460.0f) break;
 
-            Enemy& enemy = enemies[i];
+            Enemy& enemy = *enemies[i];
 
             sf::RectangleShape card({560, 90});
             card.setPosition({640, y});
