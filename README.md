@@ -8,7 +8,7 @@ The player climbs a tower of **9 floors** in turn-based combat. Each floor is a 
 
 The project demonstrates the three pillars of SDOIS:
 
-1. **C++** — modern C++17, built with CMake, data-driven design (enemy and pet stats loaded from JSON)
+1. **C++** — modern C++17, built with CMake, with enemy and pet stat definitions kept in the Data folder as the balancing reference
 2. **OOP** — an abstract `Actor` base class with derived `Player`, `Enemy`, `Boss`, and `Pets` classes; polymorphic turn handling; encapsulated stats; data-driven enemy variants
 3. **Teamwork** — a clear two-person split, GitHub-based workflow, and shared documentation
 
@@ -16,7 +16,7 @@ The project demonstrates the three pillars of SDOIS:
 
 - Turn-based battles: player turn → enemy turn, decided by stats, damage variance, and tactics
 - 9-floor progression: 2 floors → boss, repeated three times, with rising difficulty
-- Enemy variants driven by JSON data (no recompile to rebalance)
+- Enemy tiers whose stats scale floor by floor (balancing values documented in the Data folder)
 - Pets that fight alongside the player
 - Graphics with SFML: windowed UI, sprites, health bars, and animations
 - Enemy AI with per-enemy behavior patterns and distinct boss mechanics
