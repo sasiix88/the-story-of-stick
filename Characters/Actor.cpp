@@ -6,7 +6,8 @@ Actor::Actor(const std::string& name,
     : name(name),
       stats(stats),
       currentHP(stats.getMaxHP()),
-      level(std::max(1, level)) {}
+      level(std::max(1, level)),
+      lastDamageTaken(0) {}
 
 void Actor::takeTurn(Actor& target) {
     target.takeDamage(stats.getAttackPower());
@@ -15,6 +16,7 @@ void Actor::takeTurn(Actor& target) {
 void Actor::takeDamage(int incomingDamage) {
     int damage = std::max(1, incomingDamage - stats.getDefense());
     currentHP  = std::max(0, currentHP - damage);
+    lastDamageTaken = damage;
 }
 
 bool Actor::isAlive() const {
@@ -30,6 +32,7 @@ const Stats& Actor::getStats() const       { return stats; }
 int Actor::getCurrentHP() const            { return currentHP; }
 int Actor::getMaxHP() const                { return stats.getMaxHP(); }
 int Actor::getLevel() const                { return level; }
+int Actor::getLastDamageTaken() const      { return lastDamageTaken; }
 
 void Actor::increaseLevel() {
     ++level;
