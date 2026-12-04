@@ -1136,90 +1136,113 @@ void Game::render() {
     window.clear(background);
     clearButtons();
 
+    // The main menu and class selection share one painted scene
+    if (screen == Screen::MainMenu || screen == Screen::ChooseClass) {
+        drawMenuBackground();
+    }
+
     // ---------------- Main Menu ----------------
     if (screen == Screen::MainMenu) {
         bool hasSave = hasSaveFile();
-        sf::Color volcanic(80, 30, 25);
-        sf::Color frozen(20, 45, 70);
-        sf::Color ancient(50, 40, 60);
 
-        sf::RectangleShape leftZone({426, 720});
-        leftZone.setFillColor(volcanic);
-        window.draw(leftZone);
+        // Title floats over the scene, no panel behind it
+        drawTextMiddle("THE STORY OF STICK", 640.0f, 95.0f, 44, sf::Color(30, 42, 70));
+        drawTextMiddle("Escape the 2D world.", 640.0f, 150.0f, 24, sf::Color(50, 62, 90));
 
-        sf::RectangleShape rightZone({426, 720});
-        rightZone.setFillColor(frozen);
-        rightZone.setPosition({854, 0});
-        window.draw(rightZone);
-
-        sf::RectangleShape centerZone({428, 720});
-        centerZone.setFillColor(ancient);
-        centerZone.setPosition({426, 0});
-        window.draw(centerZone);
-
-        sf::ConvexShape vMountain;
-        vMountain.setPointCount(3);
-        vMountain.setPoint(0, {0, 720});
-        vMountain.setPoint(1, {200, 400});
-        vMountain.setPoint(2, {426, 720});
-        vMountain.setFillColor(sf::Color(120, 40, 30));
-        window.draw(vMountain);
-
-        sf::ConvexShape iceSpike;
-        iceSpike.setPointCount(3);
-        iceSpike.setPoint(0, {854, 720});
-        iceSpike.setPoint(1, {1064, 450});
-        iceSpike.setPoint(2, {1280, 720});
-        iceSpike.setFillColor(sf::Color(50, 100, 140));
-        window.draw(iceSpike);
-
-        sf::RectangleShape pillar1({60, 720});
-        pillar1.setFillColor(sf::Color(80, 70, 90));
-        pillar1.setPosition({460, 0});
-        window.draw(pillar1);
-        pillar1.setPosition({760, 0});
-        window.draw(pillar1);
-
-        float cx = 640.0f;
-        float cy = 320.0f;
-        sf::Color heroColor(200, 220, 255);
-        sf::CircleShape head(45.0f);
-        head.setFillColor(heroColor);
-        head.setPosition({cx - 45.0f, cy});
-        window.draw(head);
-        sf::RectangleShape body({15.0f, 130.0f});
-        body.setFillColor(heroColor);
-        body.setPosition({cx - 7.5f, cy + 90.0f});
-        window.draw(body);
-
-        sf::RectangleShape overlay({500, 300});
-        overlay.setFillColor(sf::Color(0, 0, 0, 160));
-        overlay.setPosition({390, 60});
-        window.draw(overlay);
-
-        drawText("THE STORY OF STICK", 390, 100, 42);
-        drawText("Escape the 2D world.", 485, 165, 24);
-
-        addButton("New Game", 480, 260, 320, 55, [this] {
+        // Menu buttons live on the tower, no background unless hovered
+        addButton("New Game", 900, 250, 240, 55, [this] {
             screen = Screen::ChooseClass;
-        });
+        }, true);
         if (hasSave) {
-            addButton("Continue Game", 480, 330, 320, 55, [this] {
+            addButton("Continue Game", 900, 320, 240, 55, [this] {
                 loadGame();
-            });
+            }, true);
         }
-        addButton("Options", 1080, 30, 170, 45, [this] { screen = Screen::Options; });
-        addButton("Leave", 1080, 90, 170, 45, [this] { window.close(); });
+        addButton("Exit to Desktop", 900, hasSave ? 390 : 320, 240, 55, [this] {
+            window.close();
+        }, true);
         addButton("Credits", 30, 630, 170, 45, [this] { screen = Screen::Credits; });
     }
 
     // ---------------- Choose Class ----------------
     else if (screen == Screen::ChooseClass) {
-        drawText("CHOOSE YOUR CLASS", 405, 145, 36);
-        addButton("Warrior - High HP and defense", 350, 260, 580, 60, [this] { startNewGame("Warrior"); });
-        addButton("Mage - High attack", 350, 340, 580, 60, [this] { startNewGame("Mage"); });
-        addButton("Archer - High speed", 350, 420, 580, 60, [this] { startNewGame("Archer"); });
-        addButton("Back", 480, 530, 320, 55, [this] { screen = Screen::MainMenu; });
+        drawTextMiddle("CHOOSE YOUR CLASS", 640.0f, 105.0f, 36, sf::Color(30, 42, 70));
+
+        // ---- Warrior: name written on a sword ----
+        addButton("", 240, 195, 620, 130, [this] { startNewGame("Warrior"); }, true);
+        drawStickman(300.0f, 205.0f, false, sf::Color(115, 190, 255), 1.0f, 255, WeaponStyle::Sword, false);
+        {
+            sf::RectangleShape handle({46.0f, 12.0f});
+            handle.setFillColor(sf::Color(110, 75, 45));
+            handle.setPosition({475.0f, 252.0f});
+            window.draw(handle);
+            sf::RectangleShape guard({12.0f, 46.0f});
+            guard.setFillColor(sf::Color(215, 180, 90));
+            guard.setPosition({518.0f, 235.0f});
+            window.draw(guard);
+            sf::RectangleShape blade({285.0f, 26.0f});
+            blade.setFillColor(sf::Color(205, 205, 215));
+            blade.setPosition({530.0f, 245.0f});
+            window.draw(blade);
+            sf::ConvexShape tip;
+            tip.setPointCount(3);
+            tip.setPoint(0, {815.0f, 245.0f});
+            tip.setPoint(1, {815.0f, 271.0f});
+            tip.setPoint(2, {845.0f, 258.0f});
+            tip.setFillColor(sf::Color(205, 205, 215));
+            window.draw(tip);
+        }
+        drawTextMiddle("WARRIOR", 672.0f, 258.0f, 22, sf::Color(40, 45, 65));
+        drawTextMiddle("High HP and defense", 672.0f, 295.0f, 15, sf::Color(50, 62, 90));
+
+        // ---- Mage: name written on a closed scroll ----
+        addButton("", 240, 335, 620, 130, [this] { startNewGame("Mage"); }, true);
+        drawStickman(300.0f, 345.0f, false, sf::Color(190, 120, 255), 1.0f, 255, WeaponStyle::Staff, false);
+        {
+            sf::RectangleShape scroll({270.0f, 30.0f});
+            scroll.setFillColor(sf::Color(218, 195, 155));
+            scroll.setPosition({535.0f, 393.0f});
+            window.draw(scroll);
+            sf::RectangleShape rollL({20.0f, 42.0f});
+            rollL.setFillColor(sf::Color(172, 148, 110));
+            rollL.setPosition({530.0f, 387.0f});
+            window.draw(rollL);
+            sf::RectangleShape rollR({20.0f, 42.0f});
+            rollR.setFillColor(sf::Color(172, 148, 110));
+            rollR.setPosition({790.0f, 387.0f});
+            window.draw(rollR);
+        }
+        drawTextMiddle("MAGE", 670.0f, 408.0f, 22, sf::Color(70, 50, 35));
+        drawTextMiddle("High attack", 670.0f, 445.0f, 15, sf::Color(50, 62, 90));
+
+        // ---- Archer: name written over the arrow's wooden shaft ----
+        addButton("", 240, 475, 620, 130, [this] { startNewGame("Archer"); }, true);
+        drawStickman(300.0f, 485.0f, false, sf::Color(120, 220, 140), 1.0f, 255, WeaponStyle::Bow, false);
+        {
+            sf::RectangleShape shaft({280.0f, 9.0f});
+            shaft.setFillColor(sf::Color(150, 110, 70));
+            shaft.setPosition({520.0f, 546.0f});
+            window.draw(shaft);
+            sf::ConvexShape arrowHead;
+            arrowHead.setPointCount(3);
+            arrowHead.setPoint(0, {800.0f, 538.0f});
+            arrowHead.setPoint(1, {800.0f, 563.0f});
+            arrowHead.setPoint(2, {840.0f, 550.0f});
+            arrowHead.setFillColor(sf::Color(185, 190, 200));
+            window.draw(arrowHead);
+            sf::RectangleShape fletch1({20.0f, 7.0f});
+            fletch1.setFillColor(sf::Color(235, 235, 245));
+            fletch1.setPosition({525.0f, 534.0f});
+            window.draw(fletch1);
+            sf::RectangleShape fletch2({20.0f, 7.0f});
+            fletch2.setFillColor(sf::Color(235, 235, 245));
+            fletch2.setPosition({525.0f, 560.0f});
+            window.draw(fletch2);
+        }
+        drawTextMiddle("ARCHER", 660.0f, 528.0f, 22, sf::Color(40, 45, 65));
+        drawTextMiddle("High speed", 660.0f, 585.0f, 15, sf::Color(50, 62, 90));
+
+        addButton("Back", 40, 640, 320, 55, [this] { screen = Screen::MainMenu; }, true);
     }
 
     // ---------------- Battle ----------------
