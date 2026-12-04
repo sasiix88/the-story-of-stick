@@ -2,64 +2,91 @@
 
 ## Description
 
-**The Story of Stick** is a turn-based, console role-playing game written in **C++**, developed as a group project for the university subject **SDOIS** (Software Design of Intelligent Systems).
+**The Story of Stick** is a turn-based role-playing game written in **C++17** with the **SFML 3** graphics library, developed as a group project for the university subject **SDOIS** (Software Design of Intelligent Systems).
 
-The hero of the game is a stickman who lives in a flat, two-dimensional world. But he has a dream: to break out of the 2D plane and become a **3D being**. To achieve the transformation, he must fight his way through the guardians of Flatland in classic turn-based combat: each turn, the player chooses an action — **attack** or **defend** — while the enemy responds with its own behavior. Battles are decided by character stats, damage formulas with random variance, critical hits, and tactical use of defending.
+The player climbs a tower of **9 floors** in turn-based combat. Each floor is a battle against an enemy; every third floor is a **boss fight** (floors 3, 6, and 9). The player attacks, defends, and uses pets to survive, while stats and progression scale the difficulty floor by floor. Enemies follow distinct AI behavior patterns — from relentless attackers to wounded enemies that flee — and bosses have their own combat mechanics.
+
+The project demonstrates the three pillars of SDOIS:
+
+1. **C++** — modern C++17, built with CMake, data-driven design (enemy and pet stats loaded from JSON)
+2. **OOP** — an abstract `Actor` base class with derived `Player`, `Enemy`, `Boss`, and `Pets` classes; polymorphic turn handling; encapsulated stats; data-driven enemy variants
+3. **Teamwork** — a clear two-person split, GitHub-based workflow, and shared documentation
+
+### Core features
+
+- Turn-based battles: player turn → enemy turn, decided by stats, damage variance, and tactics
+- 9-floor progression: 2 floors → boss, repeated three times, with rising difficulty
+- Enemy variants driven by JSON data (no recompile to rebalance)
+- Pets that fight alongside the player
+- Graphics with SFML: windowed UI, sprites, health bars, and animations
+- Enemy AI with per-enemy behavior patterns and distinct boss mechanics
 
 ## SDOIS
 
-**SDOIS** stands for *Software Design of Intelligent Systems*. The course covers three things, and this project is built to demonstrate all of them:
+**SDOIS** stands for *Software Design of Intelligent Systems*. The course covers:
 
-1. **C++** — implementation language of the game engine
-2. **OOP** — the architecture is class-based: an abstract `Character` base class with derived player and enemy classes
-3. **Teamwork** — planned, divided, and tracked work between two students
+1. **C++** — the implementation language of the whole engine
+2. **OOP** — class-based architecture (see `docs/OOP.md` for how each pillar is applied)
+3. **Teamwork** — divided, tracked work between two students
 
 ## Us
 
 We are a group of two students:
 
-
-| Student   | Name   |
-| --------- | ------ |
+| Student | Name |
+| --- | --- |
 | Student A | Salama |
-| Student B | Badee  |
-
+| Student B | Badee |
 
 ## Project Structure
 
-As a course requirement, we divided our tasks. The split follows the abstraction boundaries of the architecture, so both of us can code in parallel without conflicts.
+As a course requirement, we divided our tasks. Badee built the complete engine and game systems; Salama owns the presentation layer, the enemy intelligence, and the documentation.
 
-### Student A — Salama
+### Student B — Badee (engine & systems)
 
+| Task | Details |
+| --- | --- |
+| Core class hierarchy | Abstract `Actor` base class; derived `Player`, `Enemy`, `Boss`, `Pets` with polymorphic `takeTurn()` |
+| Combat engine | Turn system, damage calculation, health and win/lose handling |
+| Progression system | Leveling, floor-by-floor scaling of enemy stats (`Mechanics/`) |
+| Data-driven design | Enemy and pet definitions in JSON (`Data/`), variant system |
+| Spawn manager | Selects and spawns the right enemies per floor (`Systems/`) |
+| Build system & repo | CMake + SFML 3 setup, GitHub workflow |
 
-| Task                         | Details                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| Game design documents        | v0.1 feature doc, full Feature Description Doc (v1.0), story and cutscene texts               |
-| Character &amp; world design | Stats, damage/crit/defend formulas, enemy behavior design, balance tables                     |
-| UML class diagram            | Class structure, inheritance and relationships (Character, PlayerStick, FlatGuard, SharpLine) |
-| `PlayerStick` class          | C++ implementation of the player character and its two moves                                  |
-| ASCII art &amp; screens      | Stickman frames, title, win/lose screens, health bars                                         |
+### Student A — Salama (presentation, AI & docs)
 
-
-### Student B — Badee
-
-
-| Task                         | Details                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------------- |
-| `Character` base class       | Private stats, getters, `takeDamage()`, `isAlive()`                                     |
-| Enemy classes                | `FlatGuard` and `SharpLine`, derived from `Character`, each overriding `chooseAction()` |
-| Battle engine (`Game`)       | Turn system, state machine (title → battle → win/lose), encounter sequence              |
-| Input handling               | Action menu, input validation (never crashes on bad input)                              |
-| Repository &amp; integration | GitHub workflow, build setup, merging and playtesting                                   |
-
+| Task | Details |
+| --- | --- |
+| Graphics | SFML sprites for player, enemies, and bosses; attack/hit animations; health bars; floor and battle screens |
+| Enemy AI | Per-enemy behavior patterns (aggressive, cautious, fleeing at low HP) instead of mindless attacking |
+| Boss mechanics | Distinct boss fight behaviors: telegraphed heavy attacks and defensive phases |
+| UI polish | Menus, buttons, damage indicators, feedback effects |
+| Documentation | README, feature description doc, OOP companion doc, task tracking |
 
 ### Shared
 
+| Task | Details |
+| --- | --- |
+| Integration & playtesting | Full playthroughs of all 9 floors, balance fixes, bug hunting |
+| Submission | Final demo and presentation for SDOIS |
 
-| Task                          | Details                                                |
-| ----------------------------- | ------------------------------------------------------ |
-| Integration &amp; playtesting | Merge both halves, full playthroughs, bug fixes        |
-| Code reviews                  | Each part reviewed by the other student before merging |
-| Demo &amp; documentation      | Final presentation for SDOIS                           |
+## Building and Running
 
-| Cutscenes / dialogue | Intro, ending "transformation to 3D" scene |
+Requirements: CMake ≥ 3.28, a C++17 compiler, and internet access on first build (SFML 3 is fetched automatically).
+
+```bash
+cmake -B build
+cmake --build build
+./build/TheStoryOfStick
+```
+
+## Repository layout
+
+```text
+Characters/   # Actor base class, Player, Enemy, Boss, Pets
+Mechanics/    # Stats, progression, stat sheets
+Systems/      # SpawnManager: per-floor enemy selection
+Data/         # EnemyDataBase.json, PetDataBase.json, variant data
+game/         # main.cpp, game loop, window/UI glue code
+docs/         # OOP.md, feature description
+```
