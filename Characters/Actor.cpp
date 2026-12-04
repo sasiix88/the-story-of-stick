@@ -7,14 +7,21 @@ Actor::Actor(const std::string& name,
       stats(stats),
       currentHP(stats.getMaxHP()),
       level(std::max(1, level)),
-      lastDamageTaken(0) {}
+      lastDamageTaken(0),
+      burnTurns(0),
+      burnPerTurn(0),
+      stunTurns(0) {}
 
 void Actor::takeTurn(Actor& target) {
     target.takeDamage(stats.getAttackPower());
 }
 
+int Actor::effectiveDefense() const {
+    return stats.getDefense();
+}
+
 void Actor::takeDamage(int incomingDamage) {
-    int damage = std::max(1, incomingDamage - stats.getDefense());
+    int damage = std::max(1, incomingDamage - effectiveDefense());
     currentHP  = std::max(0, currentHP - damage);
     lastDamageTaken = damage;
 }
@@ -33,6 +40,30 @@ int Actor::getCurrentHP() const            { return currentHP; }
 int Actor::getMaxHP() const                { return stats.getMaxHP(); }
 int Actor::getLevel() const                { return level; }
 int Actor::getLastDamageTaken() const      { return lastDamageTaken; }
+
+void Actor::applyBurn(int turns, int damagePerTurn) {
+    burnTurns = turns;
+    burnPerTurn = damagePerTurn;
+}
+
+void Actor::applyStun(int turns) {
+    stunTurns = std::max(stunTurns, turns);
+}
+
+bool Actor::isBurning() const { return burnTurns > 0; }
+bool Actor::isStunned() const { return stunTurns > 0; }
+int Actor::getBurnDamage() const { return burnPerTurn; }
+
+bool Actor::tickBurn() {
+    if (burnTurns <= 0) return false;
+    --burnTurns;
+    setCurrentHP(getCurrentHP() - burnPerTurn);
+    return true;
+}
+
+void Actor::consumeStun() {
+    if (stunTurns > 0) --stunTurns;
+}
 
 void Actor::increaseLevel() {
     ++level;
