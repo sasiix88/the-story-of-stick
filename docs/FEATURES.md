@@ -32,19 +32,30 @@ A turn-based tower-climb RPG in C++17/SFML. The player fights upward through **9
 - Pets fight alongside the player (balancing reference: `Data/PetDataBase.json`)
 - Enemy and pet stat tables are documented in `Data/` as the balancing reference for the values implemented in the spawn system
 
-## 4. Enemy AI (Salama — replaces mindless attacking)
+## 4. Enemy roles and behavior (Salama)
 
-Currently every enemy performs the same basic attack each turn. The finished game gives each enemy type a visible personality:
+Enemies come in three roles that mirror the player's classes, so every battle reads like a party fight instead of mindless attacking:
 
-| Pattern | Behavior |
+| Role | Behavior |
 | --- | --- |
-| **Aggressive** | Always attacks; small chance of a heavy hit |
-| **Cautious** | Attacks, but defends when its HP falls below half |
-| **Cowardly** | Attacks while healthy; flees (battle won) when HP drops low |
-| **Boss: telegraphed heavy attack** | Charges for one turn with a visible warning, then lands a big hit — the player learns to defend on the telegraph |
-| **Boss: defensive phase** | Below a health threshold, the boss defends for a turn before counterattacking |
+| **Warrior** | Attacks the player every turn |
+| **Healer** | Heals the most wounded ally in its party each turn (never itself); throws a weak attack only when everyone is at full health |
+| **Archer** | Attacks the player, and bandages itself when its HP drops below half |
+| **Boss** (floors 3, 6, 9) | Heavy attack; each boss has its own look and color |
 
-Implementation notes: the polymorphic `takeTurn()` override stays the single place each enemy "thinks" — the battle engine never needs to change when adding patterns.
+Each floor has a fixed party composition, so difficulty ramps in a controlled way:
+
+| Floor | Enemy party |
+| --- | --- |
+| 1 | 1 Warrior (easy intro) |
+| 2 | 2 Warriors |
+| 3 | **Boss: Inferno King** |
+| 4 | 1 Warrior + 1 Healer (first sustain fight) |
+| 5 | 1 Warrior + 2 Healers (kill the healers first) |
+| 6 | **Boss: Frost Sovereign** |
+| 7 | 1 Warrior + 1 Archer |
+| 8 | 1 Warrior + 1 Archer + 1 Healer |
+| 9 | **Boss: The Final Guardian** |
 
 ## 5. Graphics (Salama — SFML)
 
