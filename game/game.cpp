@@ -22,7 +22,10 @@ Game::Game()
       combatTimer(0.0f),
       damageDealt(false),
       isSkillAttack(false),
-      currentAttackerIndex(-1) {
+      currentAttackerIndex(-1),
+      playerHitFlash(0.0f),
+      floorBannerTimer(0.0f),
+      playerDisplayHP(0.0f) {
 
     window.setFramerateLimit(60);
 
@@ -68,6 +71,74 @@ void Game::processEvents() {
 void Game::update(float deltaTime) {
     animationTime += deltaTime;
     updateCombat(deltaTime);
+    updateEffects(deltaTime);
+}
+
+// -----------------------------------------------------------
+// Effects: damage numbers, hit flashes, ghosts, smooth HP bars
+// -----------------------------------------------------------
+
+void Game::spawnDamageNumber(const std::string& text,
+                             float x, float y,
+                             const sf::Color& color,
+                             unsigned int size) {
+    damageNumbers.push_back({text, {x, y}, 1.0f, color, size});
+}
+
+void Game::updateEffects(float deltaTime) {
+    // Damage numbers float up and fade
+    for (auto& d : damageNumbers) {
+        d.life -= deltaTime;
+        d.pos.y -= 45.0f * deltaTime;
+    }
+    damageNumbers.erase(
+        std::remove_if(damageNumbers.begin(), damageNumbers.end(),
+            [](const DamageNumber& d) { return d.life <= 0.0f; }),
+        damageNumbers.end());
+
+    // Hit flashes decay
+    if (playerHitFlash > 0.0f) playerHitFlash -= deltaTime;
+    for (auto& f : enemyHitFlashes) {
+        if (f > 0.0f) f -= deltaTime;
+    }
+
+    // Defeated enemies fade out
+    for (auto& g : ghosts) {
+        g.life -= deltaTime;
+    }
+    ghosts.erase(
+        std::remove_if(ghosts.begin(), ghosts.end(),
+            [](const DefeatedGhost& g) { return g.life <= 0.0f; }),
+        ghosts.end());
+
+    // Floor banner countdown
+    if (floorBannerTimer > 0.0f) floorBannerTimer -= deltaTime;
+
+    // Smoothed (lerped) health bar values
+    if (player) {
+        float target = static_cast<float>(player->getCurrentHP());
+        playerDisplayHP += (target - playerDisplayHP)
+                         * std::min(1.0f, deltaTime * 6.0f);
+        if (std::abs(target - playerDisplayHP) < 0.5f) {
+            playerDisplayHP = target;
+        }
+    }
+
+    if (enemyDisplayHP.size() != enemies.size()) {
+        enemyDisplayHP.resize(enemies.size());
+        enemyHitFlashes.resize(enemies.size(), 0.0f);
+        for (size_t i = 0; i < enemies.size(); ++i) {
+            enemyDisplayHP[i] = static_cast<float>(enemies[i].getCurrentHP());
+        }
+    }
+    for (size_t i = 0; i < enemies.size(); ++i) {
+        float target = static_cast<float>(enemies[i].getCurrentHP());
+        enemyDisplayHP[i] += (target - enemyDisplayHP[i])
+                            * std::min(1.0f, deltaTime * 6.0f);
+        if (std::abs(target - enemyDisplayHP[i]) < 0.5f) {
+            enemyDisplayHP[i] = target;
+        }
+    }
 }
 
 // -----------------------------------------------------------
@@ -76,10 +147,16 @@ void Game::update(float deltaTime) {
 
 void Game::drawText(const std::string& value,
                     float x, float y, unsigned int size) {
+    drawTextCentered(value, x, y, size, sf::Color(235, 235, 245));
+}
+
+void Game::drawTextCentered(const std::string& value,
+                           float x, float y, unsigned int size,
+                           const sf::Color& color) {
     if (!fontLoaded) return;
 
     sf::Text text(font, value, size);
-    text.setFillColor(sf::Color(235, 235, 245));
+    text.setFillColor(color);
     text.setPosition({x, y});
     window.draw(text);
 }
@@ -89,7 +166,7 @@ void Game::drawButton(const std::string& label,
                       float width, float height) {
     sf::RectangleShape button({width, height});
     button.setPosition({x, y});
-    
+
     sf::Vector2f mousePos = window.mapPixelToCoords(sf::Mouse::getPosition(window));
     sf::FloatRect bounds({x, y}, {width, height});
     bool hovered = bounds.contains(mousePos);
@@ -101,14 +178,14 @@ void Game::drawButton(const std::string& label,
         button.setFillColor(sf::Color(45, 49, 68));
         button.setOutlineColor(sf::Color(110, 125, 165));
     }
-    
+
     button.setOutlineThickness(2.0f);
     window.draw(button);
 
     if (fontLoaded) {
         sf::Text text(font, label, 20);
         sf::FloatRect textBounds = text.getLocalBounds();
-        text.setOrigin({textBounds.position.x + textBounds.size.x / 2.0f, 
+        text.setOrigin({textBounds.position.x + textBounds.size.x / 2.0f,
                         textBounds.position.y + textBounds.size.y / 2.0f});
         text.setPosition({x + width / 2.0f, y + height / 2.0f});
         text.setFillColor(hovered ? sf::Color(255, 255, 255) : sf::Color(235, 235, 245));
@@ -117,95 +194,224 @@ void Game::drawButton(const std::string& label,
 }
 
 void Game::drawHealthBar(float x, float y,
-                         float width, int current, int maximum) {
+                         float width, float current, int maximum) {
     sf::RectangleShape background({width, 12.0f});
     background.setPosition({x, y});
     background.setFillColor(sf::Color(65, 35, 45));
     window.draw(background);
 
     float ratio = maximum > 0
-        ? std::clamp(static_cast<float>(current) /
-                     static_cast<float>(maximum), 0.0f, 1.0f)
+        ? std::clamp(current / static_cast<float>(maximum), 0.0f, 1.0f)
         : 0.0f;
+
+    // Color shifts as health drops
+    sf::Color fill = ratio > 0.5f ? sf::Color(80, 210, 125)
+                   : ratio > 0.25f ? sf::Color(235, 200, 90)
+                                   : sf::Color(220, 90, 90);
 
     sf::RectangleShape health({width * ratio, 12.0f});
     health.setPosition({x, y});
-    health.setFillColor(sf::Color(80, 210, 125));
+    health.setFillColor(fill);
     window.draw(health);
 }
 
 void Game::drawStickman(float x, float y,
-                        bool enemy, bool attacking) {
-    float bounce = std::sin(animationTime * 5.0f) * 3.0f;
+                        bool attacking,
+                        const sf::Color& color,
+                        float scale,
+                        sf::Uint8 alpha,
+                        WeaponStyle weapon,
+                        bool bossAura) {
+    float bounce = std::sin(animationTime * 5.0f) * 3.0f * scale;
     y += bounce;
 
-    sf::Color color = enemy
-        ? sf::Color(230, 95, 95)
-        : sf::Color(115, 190, 255);
+    sf::Color body = color;
+    body.a = alpha;
+    sf::Color dark(30, 30, 40);
+    dark.a = alpha;
 
-    sf::CircleShape head(19.0f);
-    head.setFillColor(color);
-    head.setPosition({x - 19.0f, y});
+    // Pulsing aura behind bosses
+    if (bossAura) {
+        float pulse = 0.5f + 0.5f * std::sin(animationTime * 3.0f);
+        sf::Color aura = color;
+        aura.a = static_cast<sf::Uint8>(60 * pulse);
+        sf::CircleShape auraCircle(48.0f * scale);
+        auraCircle.setFillColor(aura);
+        auraCircle.setPosition({x - 48.0f * scale, y - 20.0f * scale});
+        window.draw(auraCircle);
+    }
+
+    // Head + face
+    sf::CircleShape head(19.0f * scale);
+    head.setFillColor(body);
+    head.setPosition({x - 19.0f * scale, y});
     window.draw(head);
 
-    sf::RectangleShape body({8.0f, 55.0f});
-    body.setFillColor(color);
-    body.setPosition({x - 4.0f, y + 38.0f});
-    window.draw(body);
+    sf::CircleShape eye(3.0f * scale);
+    eye.setFillColor(dark);
+    eye.setPosition({x - 9.0f * scale, y + 7.0f * scale});
+    window.draw(eye);
+    eye.setPosition({x + 4.0f * scale, y + 7.0f * scale});
+    window.draw(eye);
 
+    // Body
+    sf::RectangleShape bodyShape({8.0f * scale, 55.0f * scale});
+    bodyShape.setFillColor(body);
+    bodyShape.setPosition({x - 4.0f * scale, y + 38.0f * scale});
+    window.draw(bodyShape);
+
+    // Arms
     if (attacking) {
         sf::Vertex arms[] = {
-            sf::Vertex{{x, y + 52.0f}, color},
-            sf::Vertex{{x - 15.0f, y + 75.0f}, color},
-            sf::Vertex{{x, y + 52.0f}, color},
-            sf::Vertex{{x + 45.0f, y + 50.0f}, color}
+            sf::Vertex{{x, y + 52.0f * scale}, body},
+            sf::Vertex{{x - 15.0f * scale, y + 75.0f * scale}, body},
+            sf::Vertex{{x, y + 52.0f * scale}, body},
+            sf::Vertex{{x + 45.0f * scale, y + 50.0f * scale}, body}
         };
         window.draw(arms, 4, sf::PrimitiveType::Lines);
     } else {
         sf::Vertex arms[] = {
-            sf::Vertex{{x, y + 52.0f}, color},
-            sf::Vertex{{x - 27.0f, y + 75.0f}, color},
-            sf::Vertex{{x, y + 52.0f}, color},
-            sf::Vertex{{x + 27.0f, y + 72.0f}, color}
+            sf::Vertex{{x, y + 52.0f * scale}, body},
+            sf::Vertex{{x - 27.0f * scale, y + 75.0f * scale}, body},
+            sf::Vertex{{x, y + 52.0f * scale}, body},
+            sf::Vertex{{x + 27.0f * scale, y + 72.0f * scale}, body}
         };
         window.draw(arms, 4, sf::PrimitiveType::Lines);
     }
 
+    // Legs
     sf::Vertex legs[] = {
-        sf::Vertex{{x, y + 90.0f}, color},
-        sf::Vertex{{x - 22.0f, y + 125.0f}, color},
-        sf::Vertex{{x, y + 90.0f}, color},
-        sf::Vertex{{x + 22.0f, y + 125.0f}, color}
+        sf::Vertex{{x, y + 90.0f * scale}, body},
+        sf::Vertex{{x - 22.0f * scale, y + 125.0f * scale}, body},
+        sf::Vertex{{x, y + 90.0f * scale}, body},
+        sf::Vertex{{x + 22.0f * scale, y + 125.0f * scale}, body}
     };
     window.draw(legs, 4, sf::PrimitiveType::Lines);
 
-    if (!enemy) {
-        sf::RectangleShape weapon({4.0f, 40.0f});
-        weapon.setFillColor(sf::Color(200, 200, 200));
-        
+    // Weapon by style
+    if (weapon == WeaponStyle::Sword) {
+        sf::RectangleShape blade({4.0f * scale, 40.0f * scale});
+        blade.setFillColor(sf::Color(200, 200, 200));
         if (attacking) {
-            weapon.setRotation(sf::degrees(90.0f));
-            weapon.setPosition({x + 40.0f, y + 30.0f});
-            
-            sf::RectangleShape slash({6.0f, 70.0f});
+            blade.setRotation(sf::degrees(90.0f));
+            blade.setPosition({x + 40.0f * scale, y + 30.0f * scale});
+
+            sf::RectangleShape slash({6.0f, 70.0f * scale});
             slash.setFillColor(sf::Color(255, 255, 255, 180));
-            slash.setPosition({x + 50.0f, y + 10.0f});
+            slash.setPosition({x + 50.0f * scale, y + 10.0f * scale});
             window.draw(slash);
         } else {
-            weapon.setPosition({x + 25.0f, y + 40.0f});
+            blade.setPosition({x + 25.0f * scale, y + 40.0f * scale});
         }
-        window.draw(weapon);
-    } else {
-        sf::RectangleShape weapon({4.0f, 30.0f});
-        weapon.setFillColor(sf::Color(150, 50, 50));
+        window.draw(blade);
+    } else if (weapon == WeaponStyle::Staff) {
+        sf::RectangleShape staff({5.0f * scale, 55.0f * scale});
+        staff.setFillColor(sf::Color(120, 85, 50));
+        staff.setPosition({x + 24.0f * scale, y + 35.0f * scale});
+        window.draw(staff);
+
+        float glow = 0.6f + 0.4f * std::sin(animationTime * 4.0f);
+        sf::Color orbColor(170, 120, 255);
+        orbColor.a = static_cast<sf::Uint8>(alpha * glow);
+        sf::CircleShape orb(7.0f * scale);
+        orb.setFillColor(orbColor);
+        orb.setPosition({x + 19.0f * scale, y + 24.0f * scale});
+        window.draw(orb);
+    } else if (weapon == WeaponStyle::Bow) {
+        sf::RectangleShape bow({4.0f * scale, 45.0f * scale});
+        bow.setFillColor(sf::Color(150, 100, 60));
+        bow.setPosition({x + 25.0f * scale, y + 38.0f * scale});
+        window.draw(bow);
+
+        sf::Vertex string[] = {
+            sf::Vertex{{x + 27.0f * scale, y + 38.0f * scale}, dark},
+            sf::Vertex{{x + 27.0f * scale, y + 83.0f * scale}, dark}
+        };
+        window.draw(string, 2, sf::PrimitiveType::Lines);
+
         if (attacking) {
-            weapon.setRotation(sf::degrees(-90.0f));
-            weapon.setPosition({x - 40.0f, y + 40.0f});
-        } else {
-            weapon.setPosition({x - 25.0f, y + 50.0f});
+            sf::Vertex arrow[] = {
+                sf::Vertex{{x, y + 60.0f * scale}, sf::Color(240, 240, 240, alpha)},
+                sf::Vertex{{x + 60.0f * scale, y + 60.0f * scale}, sf::Color(240, 240, 240, alpha)}
+            };
+            window.draw(arrow, 2, sf::PrimitiveType::Lines);
         }
-        window.draw(weapon);
+    } else if (weapon == WeaponStyle::Club) {
+        sf::RectangleShape handle({7.0f * scale, 45.0f * scale});
+        handle.setFillColor(sf::Color(110, 75, 45));
+        if (attacking) {
+            handle.setRotation(sf::degrees(-90.0f));
+            handle.setPosition({x - 40.0f * scale, y + 40.0f * scale});
+        } else {
+            handle.setPosition({x - 28.0f * scale, y + 45.0f * scale});
+        }
+        window.draw(handle);
+
+        sf::CircleShape knob(9.0f * scale);
+        knob.setFillColor(sf::Color(95, 62, 38));
+        if (attacking) {
+            knob.setPosition({x - 58.0f * scale, y + 32.0f * scale});
+        } else {
+            knob.setPosition({x - 34.0f * scale, y + 32.0f * scale});
+        }
+        window.draw(knob);
+    } else if (weapon == WeaponStyle::Guard) {
+        // Shield in the left hand
+        sf::RectangleShape shield({10.0f * scale, 42.0f * scale});
+        shield.setFillColor(sf::Color(90, 110, 150));
+        shield.setOutlineThickness(2.0f);
+        shield.setOutlineColor(sf::Color(200, 200, 220));
+        shield.setPosition({x - 34.0f * scale, y + 45.0f * scale});
+        window.draw(shield);
+
+        // Short sword in the right hand
+        sf::RectangleShape blade({4.0f * scale, 32.0f * scale});
+        blade.setFillColor(sf::Color(200, 200, 200));
+        if (attacking) {
+            blade.setRotation(sf::degrees(-90.0f));
+            blade.setPosition({x - 40.0f * scale, y + 40.0f * scale});
+        } else {
+            blade.setPosition({x + 25.0f * scale, y + 48.0f * scale});
+        }
+        window.draw(blade);
     }
+}
+
+void Game::drawDamageNumbers() {
+    if (!fontLoaded) return;
+
+    for (const auto& d : damageNumbers) {
+        sf::Color c = d.color;
+        c.a = static_cast<sf::Uint8>(255 * std::clamp(d.life, 0.0f, 1.0f));
+        sf::Text text(font, d.text, d.size);
+        text.setFillColor(c);
+        text.setPosition(d.pos);
+        window.draw(text);
+    }
+}
+
+void Game::drawFloorBanner() {
+    if (floorBannerTimer <= 0.0f || !fontLoaded) return;
+
+    // Fade out over the last 0.5 seconds
+    float fade = std::min(1.0f, floorBannerTimer / 0.5f);
+    sf::Uint8 a = static_cast<sf::Uint8>(255 * fade);
+
+    sf::RectangleShape band({1280.0f, 110.0f});
+    band.setPosition({0.0f, 300.0f});
+    band.setFillColor(sf::Color(0, 0, 0, static_cast<sf::Uint8>(160 * fade)));
+    window.draw(band);
+
+    sf::Color textColor(240, 190, 95);
+    textColor.a = a;
+
+    sf::Text text(font, floorBannerText, 40);
+    sf::FloatRect bounds = text.getLocalBounds();
+    text.setOrigin({bounds.position.x + bounds.size.x / 2.0f,
+                    bounds.position.y + bounds.size.y / 2.0f});
+    text.setPosition({640.0f, 355.0f});
+    text.setFillColor(textColor);
+    window.draw(text);
 }
 
 // -----------------------------------------------------------
@@ -265,12 +471,20 @@ void Game::startNewGame(const std::string& className) {
     screen = Screen::Battle;
     combatState = CombatState::PlayerIdle;
     currentAttackerIndex = -1;
+    playerDisplayHP = static_cast<float>(player->getCurrentHP());
     createEnemyGroup();
+
+    floorBannerText = "FLOOR 1 - VOLCANIC DEPTHS";
+    floorBannerTimer = 2.5f;
 }
 
 void Game::createEnemyGroup() {
     enemies = SpawnManager::createEnemyGroup(player->getFloor(), *player);
     selectedEnemy = 0;
+    enemyHitFlashes.assign(enemies.size(), 0.0f);
+    enemyDisplayHP.clear();
+    ghosts.clear();
+    damageNumbers.clear();
 }
 
 void Game::startAttack(bool useSkill) {
@@ -295,7 +509,7 @@ void Game::updateCombat(float deltaTime) {
 
     if (combatTimer > 0.3f && !damageDealt) {
         damageDealt = true;
-        
+
         if (combatState == CombatState::PlayerAttacking) {
             if (selectedEnemy < enemies.size()) {
                 int dmg = player->getStats().getAttackPower() + pet.getAttackBonus();
@@ -305,23 +519,37 @@ void Game::updateCombat(float deltaTime) {
                 }
                 enemies[selectedEnemy].takeDamage(dmg);
                 message = "You and Ember hit for " + std::to_string(dmg) + " damage!";
+
+                // Floating damage number over the target
+                spawnDamageNumber(
+                    std::to_string(dmg),
+                    730.0f, 150.0f + selectedEnemy * 105.0f,
+                    isSkillAttack ? sf::Color(255, 200, 80) : sf::Color(255, 255, 255),
+                    isSkillAttack ? 28 : 24);
+
+                if (selectedEnemy < enemyHitFlashes.size()) {
+                    enemyHitFlashes[selectedEnemy] = 0.25f;
+                }
             }
         } else if (combatState == CombatState::EnemyAttacking) {
             int dmg = enemies[currentAttackerIndex].getStats().getAttackPower();
             player->takeDamage(dmg);
             message = "You took " + std::to_string(dmg) + " damage!";
+
+            // Floating damage number over the player
+            spawnDamageNumber(
+                std::to_string(dmg),
+                250.0f, 245.0f,
+                sf::Color(255, 90, 90),
+                24);
+
+            playerHitFlash = 0.25f;
         }
     }
 
     if (combatTimer > 0.8f) {
         if (combatState == CombatState::PlayerAttacking) {
             removeDefeatedEnemies();
-            
-            if (enemies.empty()) {
-                combatState = CombatState::PlayerIdle;
-                completeFloor();
-                return;
-            }
 
             if (enemies.empty()) {
                 combatState = CombatState::PlayerIdle;
@@ -331,7 +559,7 @@ void Game::updateCombat(float deltaTime) {
                 currentAttackerIndex = 0;
                 performEnemyPhase();
             }
-        } 
+        }
         else if (combatState == CombatState::EnemyAttacking) {
             if (!player->isAlive()) {
                 message = "You were defeated. Retry this floor?";
@@ -379,6 +607,17 @@ void Game::performEnemyPhase() {
 }
 
 void Game::removeDefeatedEnemies() {
+    // Leave a fading ghost at each defeated enemy's position
+    for (size_t i = 0; i < enemies.size(); ++i) {
+        if (!enemies[i].isAlive()) {
+            float scale = enemies[i].isBoss() ? 1.5f
+                        : (player->getFloor() <= 3) ? 0.85f
+                        : (player->getFloor() <= 6) ? 1.0f
+                        : 1.15f;
+            ghosts.push_back({700.0f, 150.0f + i * 105.0f, 0.6f, scale});
+        }
+    }
+
     enemies.erase(
         std::remove_if(
             enemies.begin(), enemies.end(),
@@ -386,6 +625,9 @@ void Game::removeDefeatedEnemies() {
         ),
         enemies.end()
     );
+
+    enemyHitFlashes.resize(enemies.size(), 0.0f);
+    enemyDisplayHP.clear(); // rebuilt next frame from actual values
 
     if (enemies.empty()) {
         selectedEnemy = 0;
@@ -412,6 +654,13 @@ void Game::completeFloor() {
 
     saveGame();
     createEnemyGroup();
+
+    std::string region = player->getFloor() <= 3 ? "VOLCANIC DEPTHS"
+                      : player->getFloor() <= 6 ? "FROZEN KINGDOM"
+                                                 : "ANCIENT GRAND HALL";
+    floorBannerText = "FLOOR " + std::to_string(player->getFloor())
+                    + " - " + region;
+    floorBannerTimer = 2.5f;
 }
 
 void Game::retryFloor() {
@@ -490,7 +739,14 @@ bool Game::loadGame() {
     screen = Screen::Battle;
     combatState = CombatState::PlayerIdle;
     currentAttackerIndex = -1;
+    playerDisplayHP = static_cast<float>(player->getCurrentHP());
     createEnemyGroup();
+
+    std::string region = flr <= 3 ? "VOLCANIC DEPTHS"
+                      : flr <= 6 ? "FROZEN KINGDOM"
+                                 : "ANCIENT GRAND HALL";
+    floorBannerText = "FLOOR " + std::to_string(flr) + " - " + region;
+    floorBannerTimer = 2.5f;
     return true;
 }
 
@@ -605,7 +861,21 @@ void Game::render() {
         drawText(region, 35, 95, 19);
 
         drawText("PLAYER", 90, 170, 23);
-        
+
+        // Player color and weapon by class
+        const std::string& cls = player->getClassName();
+        sf::Color playerColor = cls == "Mage"   ? sf::Color(190, 120, 255)
+                              : cls == "Archer" ? sf::Color(120, 220, 140)
+                                                : sf::Color(115, 190, 255);
+        WeaponStyle playerWeapon = cls == "Mage"   ? WeaponStyle::Staff
+                                  : cls == "Archer" ? WeaponStyle::Bow
+                                                     : WeaponStyle::Sword;
+
+        // White flash when the player takes a hit
+        if (playerHitFlash > 0.0f) {
+            playerColor = sf::Color(255, 255, 255);
+        }
+
         float playerX = 190.0f;
         float playerY = 225.0f;
         bool playerIsAttacking = false;
@@ -613,24 +883,44 @@ void Game::render() {
         if (combatState == CombatState::PlayerAttacking) {
             playerIsAttacking = true;
             float progress = combatTimer / 0.8f;
-            float lunge = std::sin(progress * 3.14159f) * 250.0f; 
+            float lunge = std::sin(progress * 3.14159f) * 250.0f;
             playerX += lunge;
         }
-        drawStickman(playerX, playerY, false, playerIsAttacking);
+        drawStickman(playerX, playerY, playerIsAttacking,
+                     playerColor, 1.0f, 255, playerWeapon, false);
 
-        drawText(player->getClassName(), 70, 380, 20);
+        drawText(cls, 70, 380, 20);
         drawText("Level " + std::to_string(player->getLevel()), 70, 410, 18);
-        drawHealthBar(65, 450, 260, player->getCurrentHP(), player->getMaxHP());
+        drawHealthBar(65, 450, 260, playerDisplayHP, player->getMaxHP());
         drawText("HP " + std::to_string(player->getCurrentHP()) + " / " + std::to_string(player->getMaxHP()), 65, 470, 17);
         drawText("Mana " + std::to_string(player->getMana()) + " / " + std::to_string(player->getMaxMana()), 65, 492, 16);
         drawText("PET: " + pet.getName(), 65, 515, 18);
-        
+
+        // Pet: little bouncing ball with eyes
+        float petBounce = std::sin(animationTime * 6.0f) * 4.0f;
         sf::CircleShape petBody(15);
         petBody.setFillColor(sf::Color(235, 170, 70));
-        petBody.setPosition({165, 540});
+        petBody.setPosition({165, 540 + petBounce});
         window.draw(petBody);
+        sf::CircleShape petEye(2.5f);
+        petEye.setFillColor(sf::Color(40, 30, 20));
+        petEye.setPosition({170, 547 + petBounce});
+        window.draw(petEye);
+        petEye.setPosition({177, 547 + petBounce});
+        window.draw(petEye);
 
         drawText("ENEMIES", 800, 90, 25);
+
+        // Enemy tier look by floor group
+        float tierScale = floor <= 3 ? 0.85f
+                        : floor <= 6 ? 1.0f
+                                     : 1.15f;
+        WeaponStyle tierWeapon = floor <= 3 ? WeaponStyle::None
+                               : floor <= 6 ? WeaponStyle::Guard
+                                            : WeaponStyle::Club;
+        sf::Color tierColor = floor <= 3 ? sf::Color(230, 95, 95)
+                           : floor <= 6 ? sf::Color(240, 140, 80)
+                                        : sf::Color(185, 70, 70);
 
         for (int i = 0; i < static_cast<int>(enemies.size()); ++i) {
             float y = 145.0f + i * 105.0f;
@@ -645,24 +935,51 @@ void Game::render() {
             card.setOutlineColor(i == selectedEnemy ? sf::Color(240, 190, 95) : sf::Color(80, 85, 110));
             window.draw(card);
 
+            // Boss look: bigger, unique color, pulsing aura
+            bool isBoss = enemy.isBoss();
+            float enemyScale = isBoss ? 1.5f : tierScale;
+            WeaponStyle enemyWeapon = isBoss ? WeaponStyle::Club : tierWeapon;
+
+            sf::Color enemyColor = tierColor;
+            if (isBoss) {
+                const std::string& ename = enemy.getName();
+                if (ename == "Inferno King")        enemyColor = sf::Color(255, 120, 60);
+                else if (ename == "Frost Sovereign") enemyColor = sf::Color(140, 220, 255);
+                else                                enemyColor = sf::Color(240, 200, 90);
+            }
+
+            // White flash when this enemy takes a hit
+            if (i < enemyHitFlashes.size() && enemyHitFlashes[i] > 0.0f) {
+                enemyColor = sf::Color(255, 255, 255);
+            }
+
             float enemyX = 700.0f;
             float enemyY = y + 5.0f;
             bool enemyIsAttacking = false;
 
-            if (combatState == CombatState::EnemyAttacking && i == currentAttackerIndex) { 
+            if (combatState == CombatState::EnemyAttacking && i == currentAttackerIndex) {
                 enemyIsAttacking = true;
                 float progress = combatTimer / 0.8f;
-                float lunge = std::sin(progress * 3.14159f) * -250.0f; 
+                float lunge = std::sin(progress * 3.14159f) * -250.0f;
                 enemyX += lunge;
             }
-            drawStickman(enemyX, enemyY, true, enemyIsAttacking);
+            drawStickman(enemyX, enemyY, enemyIsAttacking,
+                         enemyColor, enemyScale, 255, enemyWeapon, isBoss);
 
             std::string name = enemy.getName();
-            if (enemy.isBoss()) name += " (BOSS)";
+            if (isBoss) name += " (BOSS)";
             drawText(name, 760, y + 8, 18);
 
-            drawHealthBar(760, y + 43, 390, enemy.getCurrentHP(), enemy.getMaxHP());
+            float displayHP = i < enemyDisplayHP.size() ? enemyDisplayHP[i]
+                                                          : static_cast<float>(enemy.getCurrentHP());
+            drawHealthBar(760, y + 43, 390, displayHP, enemy.getMaxHP());
             drawText("HP " + std::to_string(enemy.getCurrentHP()) + " / " + std::to_string(enemy.getMaxHP()), 760, y + 59, 15);
+        }
+
+        // Fading ghosts of defeated enemies
+        for (const auto& g : ghosts) {
+            sf::Uint8 a = static_cast<sf::Uint8>(255 * std::clamp(g.life / 0.6f, 0.0f, 1.0f));
+            drawStickman(g.x, g.y, false, sf::Color(230, 95, 95), g.scale, a, WeaponStyle::None, false);
         }
 
         drawText(message, 35, 565, 18);
@@ -674,6 +991,8 @@ void Game::render() {
                 if (!player->spendHealCharge()) { message = "No heals remaining!"; return; }
                 player->restoreHealth();
                 message = "You restored your health!";
+                spawnDamageNumber("+" + std::to_string(player->getMaxHP()),
+                                  190.0f, 200.0f, sf::Color(90, 230, 120), 24);
                 performEnemyPhase();
             });
         }
@@ -684,7 +1003,7 @@ void Game::render() {
     // ---------------- Credits ----------------
     else if (screen == Screen::Credits) {
         drawText("CREDITS", 510, 180, 36);
-        drawText("Created by Salama and Badee.", 300, 280, 23);
+        drawText("Created by Salama and Badee.", 460, 280, 23);
         addButton("Back", 480, 580, 320, 55, [this] { screen = Screen::MainMenu; });
     }
 
@@ -708,6 +1027,10 @@ void Game::render() {
         drawText("YOU BECAME 3D!", 400, 190, 42);
         addButton("Main Menu", 430, 490, 420, 65, [this] { screen = Screen::MainMenu; });
     }
+
+    // Overlay effects on top of everything
+    drawDamageNumbers();
+    drawFloorBanner();
 
     window.display();
 }
