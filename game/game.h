@@ -74,8 +74,18 @@ private:
     CombatState combatState;
     float combatTimer;
     bool damageDealt;
-    bool isSkillAttack;
     int currentAttackerIndex; // Tracks which enemy is attacking
+
+    // What the player chose to do this turn (drives the attack animation)
+    enum class PendingAction {
+        BasicAttack,
+        BaseSkill,    // renamed 2x damage skill
+        FireArrow,    // archer, floor 4+
+        Fireball,     // mage, floor 4+
+        ShieldBash,   // warrior, floor 7+
+        ArrowRain     // archer, floor 7+
+    };
+    PendingAction pendingAction = PendingAction::BasicAttack;
 
     // Visual effects
     float playerHitFlash;
@@ -141,6 +151,10 @@ private:
 
     // Combat Flow
     void startAttack(bool useSkill);
+    void startSkillUse(PendingAction action);
+    void beginPlayerTurn();
+    std::string baseSkillLabel() const;
+    int burnDamagePerTurn() const;
     void updateCombat(float deltaTime);
     void performEnemyPhase();
     void presentEnemyAction(Enemy& actor);
