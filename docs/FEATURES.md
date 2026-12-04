@@ -27,10 +27,10 @@ A turn-based tower-climb RPG in C++17/SFML. The player fights upward through **9
 ## 3. Progression & data (implemented — Badee)
 
 - Player level and stats grow across floors (`Mechanics/Progression`)
-- Enemy stats scale per floor, driven by `Data/EnemyDataBase.json`
+- Enemy stats scale per floor (balancing reference: `Data/EnemyDataBase.json`)
 - Enemies are picked per floor by the `SpawnManager`
-- Pets fight alongside the player, defined in `Data/PetDataBase.json`
-- Rebalancing enemies does not require recompiling — edit the JSON and run
+- Pets fight alongside the player (balancing reference: `Data/PetDataBase.json`)
+- Enemy and pet stat tables are documented in `Data/` as the balancing reference for the values implemented in the spawn system
 
 ## 4. Enemy AI (Salama — replaces mindless attacking)
 
