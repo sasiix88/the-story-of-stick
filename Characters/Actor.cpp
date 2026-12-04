@@ -1,5 +1,6 @@
 #include "Actor.h"
 #include <algorithm>
+#include "../Mechanics/CombatMath.h"
 
 Actor::Actor(const std::string& name,
              const Stats& stats, int level)
@@ -21,7 +22,8 @@ int Actor::effectiveDefense() const {
 }
 
 void Actor::takeDamage(int incomingDamage) {
-    int damage = std::max(1, incomingDamage - effectiveDefense());
+    int damage = combat::damageAfterDefense(incomingDamage,
+                                            effectiveDefense());
     currentHP  = std::max(0, currentHP - damage);
     lastDamageTaken = damage;
 }
@@ -71,10 +73,10 @@ void Actor::increaseLevel() {
 
 void Actor::increaseStats(int amount) {
     stats.increaseAll(amount);
-    // Keep currentHP within the new max — never exceed it.
+    // Keep currentHP within the new max - never exceed it.
     currentHP = std::min(currentHP, stats.getMaxHP());
 }
 
 void Actor::setCurrentHP(int value) {
-    currentHP = std::clamp(value, 0, stats.getMaxHP());
+    currentHP = combat::clamp(value, 0, stats.getMaxHP());
 }
