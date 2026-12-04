@@ -266,6 +266,167 @@ void Game::drawMenuBackground() {
     window.draw(door);
 }
 
+// A thick line segment: used for arms, legs and bow limbs,
+// so hands and legs are the same thickness as the body.
+void Game::drawLimb(float x1, float y1, float x2, float y2,
+                    float thickness, const sf::Color& color) {
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    float len = std::sqrt(dx * dx + dy * dy);
+    if (len <= 0.0f) return;
+
+    sf::RectangleShape limb({len, thickness});
+    limb.setOrigin({0.0f, thickness / 2.0f});
+    limb.setPosition({x1, y1});
+    limb.setRotation(sf::degrees(std::atan2(dy, dx) * 180.0f / 3.14159265f));
+    limb.setFillColor(color);
+    window.draw(limb);
+}
+
+// Painted zone scene behind the battle, game over and victory screens.
+void Game::drawBattleBackground() {
+    if (!player) return;
+    int floor = player->getFloor();
+
+    if (floor <= 3) {
+        // ---------------- Volcanic Depths: broken walls and lava ----------------
+        sf::RectangleShape base({1280.0f, 720.0f});
+        base.setFillColor(sf::Color(42, 20, 22));
+        window.draw(base);
+
+        // Broken wall along the horizon
+        for (int i = 0; i < 9; ++i) {
+            float bh = 80.0f + static_cast<float>((i * 37) % 90);
+            float bx = i * 145.0f;
+            sf::RectangleShape block({148.0f, bh});
+            block.setFillColor(sf::Color(72, 38, 36));
+            block.setPosition({bx, 420.0f - bh});
+            window.draw(block);
+            sf::ConvexShape jag;
+            jag.setPointCount(3);
+            jag.setPoint(0, {bx, 420.0f - bh});
+            jag.setPoint(1, {bx + 74.0f, 420.0f - bh - 26.0f});
+            jag.setPoint(2, {bx + 148.0f, 420.0f - bh});
+            jag.setFillColor(sf::Color(72, 38, 36));
+            window.draw(jag);
+        }
+
+        // Lava sea at the bottom
+        sf::RectangleShape glow({1280.0f, 130.0f});
+        glow.setFillColor(sf::Color(255, 140, 50, 70));
+        glow.setPosition({0.0f, 590.0f});
+        window.draw(glow);
+        sf::RectangleShape lava({1280.0f, 90.0f});
+        lava.setFillColor(sf::Color(205, 75, 25));
+        lava.setPosition({0.0f, 630.0f});
+        window.draw(lava);
+        for (int i = 0; i < 8; ++i) {
+            float bob = std::sin(animationTime * 2.0f + i) * 4.0f;
+            sf::CircleShape bubble(6.0f);
+            bubble.setFillColor(sf::Color(255, 190, 80));
+            bubble.setPosition({80.0f + i * 150.0f, 645.0f + bob});
+            window.draw(bubble);
+        }
+
+        // Floating embers
+        for (int i = 0; i < 10; ++i) {
+            float ex = static_cast<float>((i * 137) % 1240);
+            float ey = 160.0f + static_cast<float>((i * 53) % 380)
+                     + std::sin(animationTime * 1.3f + i) * 25.0f;
+            sf::CircleShape ember(3.0f);
+            ember.setFillColor(sf::Color(255, 170, 60, 180));
+            ember.setPosition({ex, ey});
+            window.draw(ember);
+        }
+    } else if (floor <= 6) {
+        // ---------------- Frozen Kingdom: night snowstorm ----------------
+        sf::RectangleShape base({1280.0f, 720.0f});
+        base.setFillColor(sf::Color(28, 55, 100));
+        window.draw(base);
+
+        // Ice mountains
+        for (int i = 0; i < 5; ++i) {
+            sf::ConvexShape m;
+            m.setPointCount(3);
+            float mx = i * 260.0f;
+            m.setPoint(0, {mx, 430.0f});
+            m.setPoint(1, {mx + 130.0f, 240.0f + (i % 2) * 60.0f});
+            m.setPoint(2, {mx + 260.0f, 430.0f});
+            m.setFillColor(sf::Color(140, 175, 210));
+            window.draw(m);
+        }
+
+        // Snow ground
+        sf::RectangleShape snow({1280.0f, 290.0f});
+        snow.setFillColor(sf::Color(120, 148, 180));
+        snow.setPosition({0.0f, 430.0f});
+        window.draw(snow);
+
+        // Ice spikes
+        for (int i = 0; i < 6; ++i) {
+            sf::ConvexShape spike;
+            spike.setPointCount(3);
+            float sx = 100.0f + i * 210.0f;
+            spike.setPoint(0, {sx, 430.0f});
+            spike.setPoint(1, {sx + 22.0f, 370.0f});
+            spike.setPoint(2, {sx + 44.0f, 430.0f});
+            spike.setFillColor(sf::Color(160, 205, 235));
+            window.draw(spike);
+        }
+
+        // Falling snow
+        for (int i = 0; i < 24; ++i) {
+            float fx = static_cast<float>((i * 173) % 1280);
+            float fy = static_cast<float>((i * 97 + static_cast<int>(animationTime * 40.0f)) % 720);
+            sf::CircleShape flake(3.0f);
+            flake.setFillColor(sf::Color(255, 255, 255, 200));
+            flake.setPosition({fx, fy});
+            window.draw(flake);
+        }
+    } else {
+        // ---------------- Ancient Grand Hall: royal gold and carpet ----------------
+        sf::RectangleShape base({1280.0f, 720.0f});
+        base.setFillColor(sf::Color(45, 34, 58));
+        window.draw(base);
+
+        // Gold pillars
+        for (float px : {60.0f, 1180.0f}) {
+            sf::RectangleShape pillar({44.0f, 720.0f});
+            pillar.setFillColor(sf::Color(185, 150, 70));
+            pillar.setOutlineThickness(3.0f);
+            pillar.setOutlineColor(sf::Color(120, 95, 40));
+            pillar.setPosition({px, 0.0f});
+            window.draw(pillar);
+        }
+
+        // Red carpet with gold trim
+        sf::RectangleShape carpet({1280.0f, 110.0f});
+        carpet.setFillColor(sf::Color(140, 28, 38));
+        carpet.setPosition({0.0f, 610.0f});
+        window.draw(carpet);
+        sf::RectangleShape trim({1280.0f, 8.0f});
+        trim.setFillColor(sf::Color(210, 175, 90));
+        trim.setPosition({0.0f, 606.0f});
+        window.draw(trim);
+        trim.setPosition({0.0f, 716.0f});
+        window.draw(trim);
+
+        // Torches with flickering glow
+        for (float tx : {220.0f, 1060.0f}) {
+            float flicker = 0.6f + 0.4f * std::sin(animationTime * 6.0f + tx);
+            sf::CircleShape glowT(26.0f);
+            glowT.setFillColor(sf::Color(255, 190, 90,
+                static_cast<std::uint8_t>(70 * flicker)));
+            glowT.setPosition({tx - 26.0f, 60.0f});
+            window.draw(glowT);
+            sf::RectangleShape torch({8.0f, 40.0f});
+            torch.setFillColor(sf::Color(110, 75, 45));
+            torch.setPosition({tx - 4.0f, 100.0f});
+            window.draw(torch);
+        }
+    }
+}
+
 void Game::drawButton(const std::string& label,
                       float x, float y,
                       float width, float height,
@@ -1126,19 +1287,17 @@ bool Game::loadGame() {
 // -----------------------------------------------------------
 
 void Game::render() {
-    sf::Color background(20, 22, 35);
-    if (screen != Screen::MainMenu && player) {
-        if (player->getFloor() <= 3) background = sf::Color(55, 29, 31);
-        else if (player->getFloor() <= 6) background = sf::Color(24, 43, 62);
-        else background = sf::Color(44, 35, 59);
-    }
-
-    window.clear(background);
+    window.clear(sf::Color(20, 22, 35));
     clearButtons();
 
     // The main menu and class selection share one painted scene
     if (screen == Screen::MainMenu || screen == Screen::ChooseClass) {
         drawMenuBackground();
+    } else if (player && (screen == Screen::Battle
+                       || screen == Screen::GameOver
+                       || screen == Screen::Victory)) {
+        // Battle screens use the painted zone scene for the current floor
+        drawBattleBackground();
     }
 
     // ---------------- Main Menu ----------------
@@ -1301,18 +1460,49 @@ void Game::render() {
         drawText("Mana " + std::to_string(player->getMana()) + " / " + std::to_string(player->getMaxMana()), 65, 492, 16);
         drawText("PET: " + pet.getName(), 65, 515, 18);
 
-        // Pet: little bouncing ball with eyes
+        // Pet: Ember, a fiery kitten
         float petBounce = std::sin(animationTime * 6.0f) * 4.0f;
-        sf::CircleShape petBody(15);
-        petBody.setFillColor(sf::Color(235, 170, 70));
-        petBody.setPosition({165, 540 + petBounce});
+        float py = 540.0f + petBounce;
+        float flicker = 0.5f + 0.5f * std::sin(animationTime * 9.0f);
+        sf::CircleShape petAura(22.0f);
+        petAura.setFillColor(sf::Color(255, 120, 40,
+            static_cast<std::uint8_t>(45 + 40 * flicker)));
+        petAura.setPosition({158.0f, py - 8.0f});
+        window.draw(petAura);
+
+        sf::CircleShape petBody(15.0f);
+        petBody.setFillColor(sf::Color(235, 130, 60));
+        petBody.setPosition({165.0f, py});
         window.draw(petBody);
+
+        sf::ConvexShape earL;
+        earL.setPointCount(3);
+        earL.setPoint(0, {166.0f, py + 2.0f});
+        earL.setPoint(1, {171.0f, py - 9.0f});
+        earL.setPoint(2, {177.0f, py + 2.0f});
+        earL.setFillColor(sf::Color(235, 130, 60));
+        window.draw(earL);
+        sf::ConvexShape earR;
+        earR.setPointCount(3);
+        earR.setPoint(0, {179.0f, py + 2.0f});
+        earR.setPoint(1, {184.0f, py - 9.0f});
+        earR.setPoint(2, {190.0f, py + 2.0f});
+        earR.setFillColor(sf::Color(235, 130, 60));
+        window.draw(earR);
+
         sf::CircleShape petEye(2.5f);
         petEye.setFillColor(sf::Color(40, 30, 20));
-        petEye.setPosition({170, 547 + petBounce});
+        petEye.setPosition({171.0f, py + 7.0f});
         window.draw(petEye);
-        petEye.setPosition({177, 547 + petBounce});
+        petEye.setPosition({178.0f, py + 7.0f});
         window.draw(petEye);
+
+        // Fiery tail
+        drawLimb(180.0f, py + 13.0f, 202.0f, py + 2.0f, 4.0f, sf::Color(235, 130, 60));
+        sf::CircleShape tailFlame(5.0f);
+        tailFlame.setFillColor(sf::Color(255, 200, 70));
+        tailFlame.setPosition({199.0f, py - 8.0f});
+        window.draw(tailFlame);
 
         drawText("ENEMIES", 800, 90, 25);
 
