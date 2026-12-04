@@ -1,5 +1,6 @@
 #pragma once
 #include <SFML/Graphics.hpp>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -109,7 +110,7 @@ private:
                       bool attacking,
                       const sf::Color& color,
                       float scale = 1.0f,
-                      sf::Uint8 alpha = 255,
+                      std::uint8_t alpha = 255,
                       WeaponStyle weapon = WeaponStyle::None,
                       bool bossAura = false);
     void drawHealthBar(float x, float y,
