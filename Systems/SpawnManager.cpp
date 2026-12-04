@@ -19,16 +19,21 @@ namespace {
 
 // Role-based stats, scaled by floor
 Stats statsForRole(Enemy::Role role, int floor) {
+    // Damage scales up after each boss: floors 1-3, 4-6, 7-9
+    int zone = floor <= 3 ? 0 : floor <= 6 ? 1 : 2;
+
     switch (role) {
         case Enemy::Role::Healer:
-            // Fragile, weak punch, but keeps its party alive
-            return Stats(3 + floor, 18 + floor * 6, floor / 3, 3 + floor / 2);
+            // Fragile, weakest punch, but keeps its party alive
+            return Stats(3 + floor + zone, 18 + floor * 6, floor / 3, 3 + floor / 2);
         case Enemy::Role::Archer:
             // Glass cannon: hits harder, less defense
-            return Stats(5 + floor * 2, 20 + floor * 7, floor / 4, 4 + floor / 2);
+            return Stats(5 + floor * 2 + (zone == 2 ? 3 : 0),
+                         20 + floor * 7, floor / 4, 4 + floor / 2);
         case Enemy::Role::Warrior:
         default:
-            return Stats(4 + floor * 2, 25 + floor * 8, floor / 3, 3 + floor / 2);
+            return Stats(4 + floor * 2 + zone * 2,
+                         25 + floor * 8, floor / 3, 3 + floor / 2);
     }
 }
 
