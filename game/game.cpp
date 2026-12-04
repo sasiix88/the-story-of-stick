@@ -532,18 +532,77 @@ void Game::updateCombat(float deltaTime) {
                 }
             }
         } else if (combatState == CombatState::EnemyAttacking) {
-            int dmg = enemies[currentAttackerIndex].getStats().getAttackPower();
-            player->takeDamage(dmg);
-            message = "You took " + std::to_string(dmg) + " damage!";
+            Enemy& actor = enemies[currentAttackerIndex];
+            Enemy::Role role = actor.getRole();
 
-            // Floating damage number over the player
-            spawnDamageNumber(
-                std::to_string(dmg),
-                250.0f, 245.0f,
-                sf::Color(255, 90, 90),
-                24);
+            if (role == Enemy::Role::Healer) {
+                // Healer: heal the most wounded ally (never itself)
+                int target = -1;
+                int mostMissing = 0;
+                for (size_t i = 0; i < enemies.size(); ++i) {
+                    if (static_cast<int>(i) == currentAttackerIndex) continue;
+                    if (!enemies[i].isAlive()) continue;
+                    int missing = enemies[i].getMaxHP() - enemies[i].getCurrentHP();
+                    if (missing > mostMissing) {
+                        mostMissing = missing;
+                        target = static_cast<int>(i);
+                    }
+                }
 
-            playerHitFlash = 0.25f;
+                if (target >= 0) {
+                    int heal = 10 + player->getFloor() * 2;
+                    int before = enemies[target].getCurrentHP();
+                    enemies[target].setCurrentHP(before + heal);
+                    int healed = enemies[target].getCurrentHP() - before;
+
+                    message = actor.getName() + " heals " + enemies[target].getName() + "!";
+                    spawnDamageNumber(
+                        "+" + std::to_string(healed),
+                        730.0f, 150.0f + target * 105.0f,
+                        sf::Color(90, 230, 120),
+                        22);
+                } else {
+                    // Nothing to heal: weak attack
+                    int dmg = actor.getStats().getAttackPower();
+                    player->takeDamage(dmg);
+                    message = actor.getName() + " attacks for " + std::to_string(dmg) + "!";
+                    spawnDamageNumber(
+                        std::to_string(dmg),
+                        250.0f, 245.0f,
+                        sf::Color(255, 90, 90),
+                        20);
+                    playerHitFlash = 0.25f;
+                }
+            } else if (role == Enemy::Role::Archer &&
+                       actor.getCurrentHP() < actor.getMaxHP() / 2) {
+                // Archer: bandages itself when badly wounded
+                int heal = 8 + player->getFloor() * 2;
+                int before = actor.getCurrentHP();
+                actor.setCurrentHP(before + heal);
+                int healed = actor.getCurrentHP() - before;
+
+                message = actor.getName() + " bandages up (+" + std::to_string(healed) + ")!";
+                spawnDamageNumber(
+                    "+" + std::to_string(healed),
+                    730.0f, 150.0f + currentAttackerIndex * 105.0f,
+                    sf::Color(90, 230, 120),
+                    22);
+            } else {
+                // Warrior and Boss: attack the player
+                int dmg = actor.getStats().getAttackPower();
+                if (actor.isBoss()) dmg += 2;
+                player->takeDamage(dmg);
+                message = "You took " + std::to_string(dmg) + " damage!";
+
+                // Floating damage number over the player
+                spawnDamageNumber(
+                    std::to_string(dmg),
+                    250.0f, 245.0f,
+                    sf::Color(255, 90, 90),
+                    24);
+
+                playerHitFlash = 0.25f;
+            }
         }
     }
 
@@ -611,9 +670,9 @@ void Game::removeDefeatedEnemies() {
     for (size_t i = 0; i < enemies.size(); ++i) {
         if (!enemies[i].isAlive()) {
             float scale = enemies[i].isBoss() ? 1.5f
-                        : (player->getFloor() <= 3) ? 0.85f
-                        : (player->getFloor() <= 6) ? 1.0f
-                        : 1.15f;
+                        : enemies[i].getRole() == Enemy::Role::Healer ? 0.9f
+                        : enemies[i].getRole() == Enemy::Role::Archer ? 0.95f
+                        : 1.0f;
             ghosts.push_back({700.0f, 150.0f + i * 105.0f, 0.6f, scale});
         }
     }
@@ -911,16 +970,22 @@ void Game::render() {
 
         drawText("ENEMIES", 800, 90, 25);
 
-        // Enemy tier look by floor group
-        float tierScale = floor <= 3 ? 0.85f
-                        : floor <= 6 ? 1.0f
-                                     : 1.15f;
-        WeaponStyle tierWeapon = floor <= 3 ? WeaponStyle::None
-                               : floor <= 6 ? WeaponStyle::Guard
-                                            : WeaponStyle::Club;
-        sf::Color tierColor = floor <= 3 ? sf::Color(230, 95, 95)
-                           : floor <= 6 ? sf::Color(240, 140, 80)
-                                        : sf::Color(185, 70, 70);
+        // Enemy look by role (Warrior / Healer / Archer)
+        auto roleScale = [](Enemy::Role r) {
+            if (r == Enemy::Role::Healer) return 0.9f;
+            if (r == Enemy::Role::Archer) return 0.95f;
+            return 1.0f;
+        };
+        auto roleWeapon = [](Enemy::Role r) {
+            if (r == Enemy::Role::Healer) return WeaponStyle::Staff;
+            if (r == Enemy::Role::Archer) return WeaponStyle::Bow;
+            return WeaponStyle::Sword;
+        };
+        auto roleColor = [](Enemy::Role r) {
+            if (r == Enemy::Role::Healer) return sf::Color(120, 230, 150);
+            if (r == Enemy::Role::Archer) return sf::Color(240, 170, 80);
+            return sf::Color(230, 95, 95);
+        };
 
         for (int i = 0; i < static_cast<int>(enemies.size()); ++i) {
             float y = 145.0f + i * 105.0f;
@@ -937,10 +1002,11 @@ void Game::render() {
 
             // Boss look: bigger, unique color, pulsing aura
             bool isBoss = enemy.isBoss();
-            float enemyScale = isBoss ? 1.5f : tierScale;
-            WeaponStyle enemyWeapon = isBoss ? WeaponStyle::Club : tierWeapon;
+            Enemy::Role role = enemy.getRole();
+            float enemyScale = isBoss ? 1.5f : roleScale(role);
+            WeaponStyle enemyWeapon = isBoss ? WeaponStyle::Club : roleWeapon(role);
 
-            sf::Color enemyColor = tierColor;
+            sf::Color enemyColor = roleColor(role);
             if (isBoss) {
                 const std::string& ename = enemy.getName();
                 if (ename == "Inferno King")        enemyColor = sf::Color(255, 120, 60);
