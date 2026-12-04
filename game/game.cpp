@@ -298,13 +298,13 @@ void Game::updateCombat(float deltaTime) {
         
         if (combatState == CombatState::PlayerAttacking) {
             if (selectedEnemy < enemies.size()) {
-                int dmg = player->getStats().getAttackPower();
+                int dmg = player->getStats().getAttackPower() + pet.getAttackBonus();
                 if (isSkillAttack) {
                     player->spendMana(8);
                     dmg *= 2;
                 }
                 enemies[selectedEnemy].takeDamage(dmg);
-                message = "Hit for " + std::to_string(dmg) + " damage!";
+                message = "You and Ember hit for " + std::to_string(dmg) + " damage!";
             }
         } else if (combatState == CombatState::EnemyAttacking) {
             int dmg = enemies[currentAttackerIndex].getStats().getAttackPower();
@@ -321,12 +321,6 @@ void Game::updateCombat(float deltaTime) {
                 combatState = CombatState::PlayerIdle;
                 completeFloor();
                 return;
-            }
-
-            if (selectedEnemy < enemies.size()) {
-                enemies[selectedEnemy].takeDamage(pet.getAttackBonus() + 4);
-                message += " Ember attacked!";
-                removeDefeatedEnemies();
             }
 
             if (enemies.empty()) {
