@@ -405,7 +405,7 @@ void Game::completeFloor() {
     message = "Floor cleared!";
     Progression::awardExperience(*player, 100 + floor * 50);
 
-    if (floor >= 15) {
+    if (floor >= 9) {
         screen = Screen::Victory;
         return;
     }
@@ -507,8 +507,8 @@ bool Game::loadGame() {
 void Game::render() {
     sf::Color background(20, 22, 35);
     if (screen != Screen::MainMenu && player) {
-        if (player->getFloor() <= 5) background = sf::Color(55, 29, 31);
-        else if (player->getFloor() <= 10) background = sf::Color(24, 43, 62);
+        if (player->getFloor() <= 3) background = sf::Color(55, 29, 31);
+        else if (player->getFloor() <= 6) background = sf::Color(24, 43, 62);
         else background = sf::Color(44, 35, 59);
     }
 
@@ -605,9 +605,9 @@ void Game::render() {
     else if (screen == Screen::Battle && player) {
         int floor = player->getFloor();
         drawText("THE STORY OF STICK", 35, 20, 28);
-        drawText("Floor " + std::to_string(floor) + " / 15", 35, 65, 21);
+        drawText("Floor " + std::to_string(floor) + " / 9", 35, 65, 21);
 
-        std::string region = floor <= 5 ? "Volcanic Depths" : floor <= 10 ? "Frozen Kingdom" : "Ancient Grand Hall";
+        std::string region = floor <= 3 ? "Volcanic Depths" : floor <= 6 ? "Frozen Kingdom" : "Ancient Grand Hall";
         drawText(region, 35, 95, 19);
 
         drawText("PLAYER", 90, 170, 23);
@@ -690,7 +690,7 @@ void Game::render() {
     // ---------------- Credits ----------------
     else if (screen == Screen::Credits) {
         drawText("CREDITS", 510, 180, 36);
-        drawText("Created by Salama, Badee, and Muhamed.", 300, 280, 23);
+        drawText("Created by Salama and Badee.", 300, 280, 23);
         addButton("Back", 480, 580, 320, 55, [this] { screen = Screen::MainMenu; });
     }
 
