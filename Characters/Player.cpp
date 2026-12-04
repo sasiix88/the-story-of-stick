@@ -22,7 +22,7 @@ int Player::getMaxMana() const                  { return maxMana; }
 int Player::getHealCharges() const              { return healCharges; }
 
 void Player::setFloor(int value) {
-    if (value >= 1 && value <= 15) {
+    if (value >= 1 && value <= 9) {
         floor = value;
     }
 }
