@@ -26,7 +26,8 @@ Game::Game()
       floorBannerTimer(0.0f),
       playerDisplayHP(0.0f),
       frozenTurns(0),
-      poisonTurns(0) {
+      poisonTurns(0),
+      enemyActionSkipped(false) {
 
     window.setFramerateLimit(60);
 
@@ -954,6 +955,51 @@ int Game::burnDamagePerTurn() const {
     return player && player->getFloor() >= 7 ? 8 : 4;
 }
 
+// The enemy decides and acts the moment its attack animation STARTS.
+// This pre-commits the action so the weapon and range presentation
+// (club vs skull throw, gold sword vs bow, casting staff) match the
+// chosen move from the very first frame, with no mid-animation switch.
+void Game::resolveEnemyAction() {
+    enemyActionSkipped = false;
+    if (currentAttackerIndex < 0
+        || currentAttackerIndex >= static_cast<int>(enemies.size())) {
+        return;
+    }
+
+    Enemy& actor = *enemies[currentAttackerIndex];
+
+    // Burn ticks at the start of the enemy's turn
+    if (actor.isBurning()) {
+        int burn = actor.getBurnDamage();
+        actor.tickBurn();
+        spawnDamageNumber(
+            std::to_string(burn),
+            730.0f, 150.0f + currentAttackerIndex * 105.0f,
+            sf::Color(255, 150, 60),
+            20);
+        if (currentAttackerIndex < static_cast<int>(enemyHitFlashes.size())) {
+            enemyHitFlashes[currentAttackerIndex] = 0.25f;
+        }
+        if (!actor.isAlive()) {
+            message = actor.getName() + " succumbs to the burn!";
+            enemyActionSkipped = true;
+            return;
+        }
+    }
+
+    // Concussion: the enemy loses its turn
+    if (actor.isStunned()) {
+        actor.consumeStun();
+        message = actor.getName() + " has a CONCUSSION and loses its turn!";
+        enemyActionSkipped = true;
+        return;
+    }
+
+    // The AI runs and the damage/heal lands NOW; the animation
+    // only presents what already happened.
+    actor.takeTurn(*player);
+}
+
 void Game::updateCombat(float deltaTime) {
     if (combatState == CombatState::PlayerIdle) return;
 
@@ -1038,32 +1084,10 @@ void Game::updateCombat(float deltaTime) {
                 }
             }
         } else if (combatState == CombatState::EnemyAttacking) {
-            // The enemy decides AND acts polymorphically; the Game only presents it
+            // The enemy already decided and acted when its animation started
+            // (resolveEnemyAction); mid-animation we only present it.
             Enemy& actor = *enemies[currentAttackerIndex];
-
-            // Burn ticks at the start of the enemy's turn
-            if (actor.isBurning()) {
-                int burn = actor.getBurnDamage();
-                actor.tickBurn();
-                spawnDamageNumber(
-                    std::to_string(burn),
-                    730.0f, 150.0f + currentAttackerIndex * 105.0f,
-                    sf::Color(255, 150, 60),
-                    20);
-                if (currentAttackerIndex < static_cast<int>(enemyHitFlashes.size())) {
-                    enemyHitFlashes[currentAttackerIndex] = 0.25f;
-                }
-                if (!actor.isAlive()) {
-                    message = actor.getName() + " succumbs to the burn!";
-                }
-            }
-
-            // Concussion: the enemy loses its turn
-            if (actor.isAlive() && actor.isStunned()) {
-                actor.consumeStun();
-                message = actor.getName() + " has a CONCUSSION and loses its turn!";
-            } else if (actor.isAlive()) {
-                actor.takeTurn(*player);
+            if (actor.isAlive() && !enemyActionSkipped) {
                 presentEnemyAction(actor);
             }
         }
@@ -1099,6 +1123,7 @@ void Game::updateCombat(float deltaTime) {
                     combatTimer = 0.0f;
                     damageDealt = false;
                     message = enemies[currentAttackerIndex]->getName() + " is attacking...";
+                resolveEnemyAction();
                 } else {
                     // Poison ticks at the start of the player's turn (ignores defense)
                     if (poisonTurns > 0) {
@@ -1238,6 +1263,7 @@ void Game::performEnemyPhase() {
         combatTimer = 0.0f;
         damageDealt = false;
         message = enemies[currentAttackerIndex]->getName() + " is attacking...";
+                resolveEnemyAction();
     } else {
         beginPlayerTurn();
         if (player->getLastTurnHeal() <= 0) {
