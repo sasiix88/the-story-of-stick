@@ -96,6 +96,7 @@ private:
     float playerDisplayHP;                       // smoothed HP bar value
     int frozenTurns;                            // player status: frozen turns remaining
     int poisonTurns;                            // player status: poison turns remaining
+    bool enemyActionSkipped;                    // enemy turn ended without acting (stun/burn)
     std::vector<float> enemyHitFlashes;          // parallel to enemies
     std::vector<float> enemyDisplayHP;           // parallel to enemies
     std::vector<DamageNumber> damageNumbers;
@@ -136,7 +137,8 @@ private:
                       float scale = 1.0f,
                       std::uint8_t alpha = 255,
                       WeaponStyle weapon = WeaponStyle::None,
-                      bool bossAura = false);
+                      bool bossAura = false,
+                      bool facingLeft = false);
     void drawHealthBar(float x, float y,
                        float width,
                        float current, int maximum);
@@ -169,6 +171,7 @@ private:
     std::string baseSkillLabel() const;
     int burnDamagePerTurn() const;
     void updateCombat(float deltaTime);
+    void resolveEnemyAction();
     void performEnemyPhase();
     void presentEnemyAction(Enemy& actor);
     void removeDefeatedEnemies();
