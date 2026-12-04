@@ -67,8 +67,17 @@ Healer::Healer(const std::string& name, const Stats& stats,
     : Enemy(name, stats, level, floorNumber, false, Role::Healer) {}
 
 void Healer::takeTurn(Actor& target) {
-    // Heal the most wounded OTHER party member
-    if (party != nullptr) {
+    // Regenerate heal charges: 2 turns after running out restores all 3
+    if (healCharges == 0) {
+        ++regenTurns;
+        if (regenTurns >= 2) {
+            healCharges = 3;
+            regenTurns = 0;
+        }
+    }
+
+    // Heal the most wounded OTHER party member (charges are limited)
+    if (party != nullptr && healCharges > 0) {
         int best = -1;
         int mostMissing = 0;
 
@@ -84,6 +93,7 @@ void Healer::takeTurn(Actor& target) {
         }
 
         if (best >= 0) {
+            --healCharges;
             Enemy* ally = (*party)[best].get();
             int heal = 8 + getFloorNumber() * 2;
             int before = ally->getCurrentHP();
@@ -107,8 +117,11 @@ Archer::Archer(const std::string& name, const Stats& stats,
     : Enemy(name, stats, level, floorNumber, false, Role::Archer) {}
 
 void Archer::takeTurn(Actor& target) {
-    // Badly wounded: bandage up instead of attacking
-    if (getCurrentHP() < getMaxHP() / 2) {
+    if (healCooldown > 0) --healCooldown;
+
+    // Badly wounded: bandage up instead of attacking (once every 5 turns)
+    if (getCurrentHP() < getMaxHP() / 2 && healCooldown <= 0) {
+        healCooldown = 5;
         int heal = 8 + getFloorNumber() * 2;
         int before = getCurrentHP();
         setCurrentHP(before + heal);
@@ -184,7 +197,8 @@ void FrostSovereign::takeTurn(Actor& target) {
     // Frostbite: freeze the player, once every 6 turns
     if (frostbiteCd <= 0 && turnsTaken >= 2) {
         frostbiteCd = 6;
-        setLast(ActionKind::Freeze, 0, -1,
+        target.takeDamage(15);
+        setLast(ActionKind::Freeze, 15, -1,
                 "FROSTBITE! You are frozen and lose your next turn!");
         return;
     }
@@ -217,7 +231,8 @@ void FinalGuardian::takeTurn(Actor& target) {
     // Frostbite: freeze the player, once every 6 turns
     if (frostbiteCd <= 0 && turnsTaken >= 2) {
         frostbiteCd = 6;
-        setLast(ActionKind::Freeze, 0, -1,
+        target.takeDamage(15);
+        setLast(ActionKind::Freeze, 15, -1,
                 "FROSTBITE! You are frozen and lose your next turn!");
         return;
     }
