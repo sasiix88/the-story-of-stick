@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 #include "../Characters/Enemy.h"
@@ -10,10 +11,9 @@ public:
     static bool isBossFloor(int floor);
     static std::string getRegionForFloor(int floor);
 
-    static Enemy createEnemyForFloor(int floor,
-                                     const Player& player);
+    static std::unique_ptr<Enemy> createEnemyForFloor(int floor,
+                                                      const Player& player);
 
-    static std::vector<Enemy> createEnemyGroup(
-        int floor,
-        const Player& player);
+    static std::vector<std::unique_ptr<Enemy>> createEnemyGroup(
+        int floor, const Player& player);
 };
