@@ -41,3 +41,9 @@ target_include_directories(TheStoryOfStick
 target_link_libraries(TheStoryOfStick
     PRIVATE SFML::Graphics
 )
+
+# ---- Unit tests ----
+# Built as a separate executable and registered with CTest, so the
+# tests run independently of the game: ctest from the build directory.
+enable_testing()
+add_subdirectory(tests)
